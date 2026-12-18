@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TriageAI | OPD Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><span>✚</span></div>
+        <div><strong>Triage<span>AI</span></strong><small>OPD COMMAND CENTER</small></div>
+      </div>
+      <div class="facility"><div class="facility-icon">✚</div><div><b>City General Hospital</b><small>Emergency & OPD</small></div><span class="chevron">⌄</span></div>
+      <div class="nav-label">WORKSPACE</div>
+      <nav>
+        <button class="nav-item active" data-view="overview"><span>▦</span> Overview</button>
+        <button class="nav-item" data-view="intake"><span>＋</span> Patient intake</button>
+        <button class="nav-item" data-view="queue"><span>☷</span> Triage queue <i id="navQueueCount">6</i></button>
+        <button class="nav-item" data-view="audit"><span>◷</span> Audit trail</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="safety-card"><div class="safety-icon">✓</div><b>Human-in-the-loop</b><p>Every recommendation requires clinical review before action.</p></div>
+        <button class="nav-item" data-view="settings"><span>⚙</span> Settings</button>
+        <div class="profile"><div class="avatar">AS</div><div><b>Alex Smith, RN</b><small>Triage nurse</small></div><span>•••</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu">☰</button>
+        <div class="breadcrumb">Workspace <span>/</span> <b id="crumb">Overview</b></div>
+        <div class="top-actions"><div class="system-status"><span></span> All systems operational</div><button class="icon-btn" aria-label="Notifications">♧<em></em></button><div class="top-avatar">AS</div></div>
+      </header>
+
+      <section class="view active" id="view-overview">
+        <div class="page-heading"><div><div class="eyebrow">THURSDAY, 18 DECEMBER 2026</div><h1>Good morning, Alex <span>✦</span></h1><p>Here’s what’s happening across your OPD today.</p></div><button class="btn btn-primary" data-go="intake">＋ Register patient</button></div>
+        <div class="alert-banner"><div class="alert-symbol">!</div><div><b><span id="criticalCount">2</span> cases need immediate attention</b><p>Review critical flags and confirm the next clinical action.</p></div><button class="text-btn" data-go="queue">Review cases <span>→</span></button></div>
+        <div class="stat-grid">
+          <article class="stat-card"><div class="stat-top"><span>Patients in queue</span><span class="stat-icon blue">☷</span></div><strong id="statQueue">06</strong><div class="stat-foot"><span class="dot blue-dot"></span> Active OPD queue</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Immediate review</span><span class="stat-icon red">!</span></div><strong id="statImmediate">02</strong><div class="stat-foot"><span class="trend red-text">Priority P1</span> Requires attention</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Awaiting nurse review</span><span class="stat-icon amber">◷</span></div><strong id="statReview">03</strong><div class="stat-foot"><span class="dot amber-dot"></span> Pending confirmation</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Reviewed today</span><span class="stat-icon green">✓</span></div><strong id="statReviewed">18</strong><div class="stat-foot"><span class="trend green-text">+12%</span> vs. previous shift</div></article>
+        </div>
+        <div class="content-grid">
+          <section class="panel queue-panel"><div class="panel-heading"><div><h2>Priority queue</h2><p>Patients ordered by suggested review priority</p></div><button class="text-btn" data-go="queue">View all <span>→</span></button></div><div class="table-wrap"><table><thead><tr><th>PATIENT</th><th>SYMPTOMS</th><th>AI SUGGESTION</th><th>WAIT</th><th>STATUS</th></tr></thead><tbody id="overviewRows"></tbody></table></div></section>
+          <section class="panel activity-panel"><div class="panel-heading"><div><h2>Recent activity</h2><p>Latest system and nurse actions</p></div><span class="live-pill"><i></i> LIVE</span></div><div class="activity-list" id="activityList"></div></section>
+        </div>
+        <div class="disclaimer"><span>ⓘ</span><div><b>Decision-support prototype</b><p>Priority suggestions are generated from illustrative demo rules and synthetic data. They are not a diagnosis or a substitute for approved clinical protocols or professional judgment.</p></div></div>
+      </section>
+
+      <section class="view" id="view-intake">
+        <div class="page-heading"><div><div class="eyebrow">PATIENT WORKFLOW</div><h1>Patient intake</h1><p>Capture structured information for a nurse-reviewed triage assessment.</p></div><button class="btn btn-ghost" data-go="queue">View queue →</button></div>
+        <div class="form-layout">
+          <form class="panel intake-form" id="patientForm">
+            <div class="panel-heading"><div><h2>Patient information</h2><p>Fields marked with * are required for this demo.</p></div><span class="step-tag">STEP 01 / 02</span></div>
+            <div class="form-section"><h3>Basic details</h3><div class="field-grid">
+              <label>Patient ID *<input id="patientId" required placeholder="e.g. PT007" /></label>
+              <label>Full name *<input id="patientName" required placeholder="Patient name" /></label>
+              <label>Age *<input id="age" required type="number" min="0" max="120" placeholder="Age in years" /></label>
+              <label>Sex<select id="sex"><option value="Not specified">Prefer not to say</option><option>Female</option><option>Male</option><option>Other</option></select></label>
+            </div></div>
+            <div class="form-section"><h3>Symptoms & history</h3><div class="field-grid">
+              <label class="full">Primary symptoms *<textarea id="symptoms" required rows="3" placeholder="Describe the symptoms reported by the patient..."></textarea></label>
+              <label>Duration<input id="duration" placeholder="e.g. 30 minutes" /></label>
+              <label>Medical history<input id="history" placeholder="e.g. Asthma, diabetes, none" /></label>
+            </div></div>
+            <div class="form-section"><div class="section-title-row"><div><h3>Available vital signs</h3><p>Leave unknown values blank. Missing data is never treated as normal.</p></div><span class="optional-tag">OPTIONAL</span></div>
+              <div class="field-grid three">
+                <label>Blood pressure<input id="bp" placeholder="e.g. 120/80" /></label>
+                <label>Heart rate (BPM)<input id="hr" type="number" min="0" max="300" placeholder="e.g. 82" /></label>
+                <label>SpO₂ (%)<input id="spo2" type="number" min="0" max="100" placeholder="e.g. 98" /></label>
+                <label>Temperature (°C)<input id="temp" type="number" min="25" max="45" step=".1" placeholder="e.g. 37.0" /></label>
+                <label>Respiratory rate<input id="rr" type="number" min="0" max="100" placeholder="Breaths/min" /></label>
+              </div>
+            </div>
+            <div class="form-actions"><button type="reset" class="btn btn-ghost">Clear form</button><button type="submit" class="btn btn-primary">Run triage assessment <span>→</span></button></div>
+          </form>
+          <aside class="panel guidance"><div class="guidance-icon">✦</div><h3>Before you begin</h3><p>Use this intake form with synthetic test cases only. In real clinical settings, follow hospital-approved triage protocols.</p><div class="guidance-line"></div><b>What happens next?</b><ol><li><span>1</span> Validate entered information</li><li><span>2</span> Check illustrative red-flag rules</li><li><span>3</span> Generate an explainable suggestion</li><li><span>4</span> Send to nurse review</li></ol><div class="mini-note">A nurse must confirm, override or abstain from every suggestion.</div></aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-queue">
+        <div class="page-heading"><div><div class="eyebrow">PATIENT WORKFLOW</div><h1>Triage queue</h1><p>Review suggested priorities and manage nurse confirmations.</p></div><button class="btn btn-primary" data-go="intake">＋ Register patient</button></div>
+        <div class="queue-toolbar"><div class="searchbox">⌕ <input id="queueSearch" placeholder="Search patient ID, name or symptom..." /></div><select id="priorityFilter"><option value="all">All priorities</option><option value="P1">P1 · Immediate</option><option value="P2">P2 · Very urgent</option><option value="P3">P3 · Urgent</option><option value="P4">P4 · Less urgent</option><option value="P5">P5 · Routine</option></select><select id="statusFilter"><option value="all">All statuses</option><option value="Pending review">Pending review</option><option value="Confirmed">Confirmed</option><option value="Overridden">Overridden</option><option value="Abstained">Abstained</option></select></div>
+        <section class="panel"><div class="panel-heading"><div><h2>All patients <span class="count-chip" id="queueTotal">6</span></h2><p>Sorted by suggested priority</p></div><span class="updated-label">Updated just now</span></div><div class="table-wrap"><table class="wide-table"><thead><tr><th>PATIENT</th><th>SYMPTOMS</th><th>VITALS</th><th>SUGGESTED PRIORITY</th><th>REVIEW STATUS</th><th>ACTION</th></tr></thead><tbody id="queueRows"></tbody></table></div></section>
+      </section>
+
+      <section class="view" id="view-audit">
+        <div class="page-heading"><div><div class="eyebrow">TRANSPARENCY & ACCOUNTABILITY</div><h1>Audit trail</h1><p>A timestamped record of recommendations and nurse decisions.</p></div><button class="btn btn-ghost" id="exportAudit">↓ Export CSV</button></div>
+        <section class="panel"><div class="panel-heading"><div><h2>Decision history</h2><p>Prototype activity log · stored in this browser session</p></div><span class="live-pill"><i></i> RECORDING</span></div><div class="table-wrap"><table><thead><tr><th>TIME</th><th>PATIENT</th><th>EVENT</th><th>DETAILS</th><th>ACTOR</th></tr></thead><tbody id="auditRows"></tbody></table></div></section>
+      </section>
+
+      <section class="view" id="view-settings">
+        <div class="page-heading"><div><div class="eyebrow">CONFIGURATION</div><h1>Settings</h1><p>Prototype environment and safety information.</p></div></div>
+        <div class="settings-grid"><section class="panel setting-card"><div class="settings-icon">⚙</div><h2>Demo environment</h2><p>This frontend uses synthetic patient examples and illustrative rule checks. Patient and audit data persist in the SQLite database.</p><div class="setting-row"><span>Decision engine</span><b>Illustrative rules</b></div><div class="setting-row"><span>Backend connection</span><b>Connected</b></div><div class="setting-row"><span>Database</span><b>SQLite</b></div></section><section class="panel setting-card"><div class="settings-icon green-bg">✓</div><h2>Safety guardrails</h2><ul class="guard-list"><li>Human review is mandatory.</li><li>Missing vitals are visibly flagged.</li><li>Suggestions are not diagnoses.</li><li>Clinical thresholds require hospital approval.</li></ul></section></div>
+      </section>
+      <footer class="footer"><span>© 2026 TriageAI · ZENITH 2K26</span><span>Built for safer, more explainable OPD workflows</span></footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="assessmentModal" aria-hidden="true"><div class="modal"><button class="modal-close" id="closeModal">×</button><div class="modal-kicker">TRIAGE ASSESSMENT COMPLETE</div><div id="assessmentContent"></div></div></div>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

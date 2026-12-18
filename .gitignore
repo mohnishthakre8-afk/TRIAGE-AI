@@ -1,0 +1,34 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Virtual environments and dependencies
+venv/
+.venv/
+env/
+node_modules/
+
+# Python cache and test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local databases and patient data
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+private-data/
+patient-data/
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
