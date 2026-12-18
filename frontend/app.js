@@ -3,11 +3,19 @@ const nowTime = () => new Date().toLocaleTimeString([], {hour:"2-digit", minute:
 let patients = [];
 let audit = [];
 let currentAssessment = null;
+let photoPreviewUrl;
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const PHOTO_TYPES = ["image/jpeg","image/png"];
 const priorityOrder = {P1:1,P2:2,P3:3,P4:4,P5:5};
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function initials(name){return name.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase();}
 function priorityLabel(p){return ({P1:"Immediate",P2:"Very urgent",P3:"Urgent",P4:"Less urgent",P5:"Routine"})[p];}
 function sorted(){return [...patients].sort((a,b)=>priorityOrder[a.priority]-priorityOrder[b.priority]);}
+function patientAvatar(p){
+ const avatar=p.hasPhoto?`<img src="/api/patients/${encodeURIComponent(p.id)}/photo" alt="" loading="lazy">`:escapeHTML(initials(p.name));
+ const action=p.hasPhoto?"Change":"Upload";
+ return `<button type="button" class="patient-initial photo-button" data-photo-upload="${escapeHTML(p.id)}" title="${action} patient photo" aria-label="${action} profile photo for ${escapeHTML(p.name)}">${avatar}</button>`;
+}
 function addActivity(title,detail){const el=document.createElement("div");el.className="activity-item";el.innerHTML=`<div class="activity-dot">◷</div><div><b>${escapeHTML(title)}</b><p>${escapeHTML(detail)}</p><small>${nowTime()} · Just now</small></div>`;$("activityList").prepend(el);}
 function renderStats(){
  const pending=patients.filter(p=>p.status==="Pending review").length;
@@ -15,11 +23,12 @@ function renderStats(){
  $("statQueue").textContent=String(patients.length).padStart(2,"0");
  $("statImmediate").textContent=String(p1).padStart(2,"0");
  $("statReview").textContent=String(pending).padStart(2,"0");
+ $("statAudit").textContent=String(audit.length).padStart(2,"0");
  $("criticalCount").textContent=p1;
  $("navQueueCount").textContent=patients.length;
  $("queueTotal").textContent=patients.length;
 }
-function patientCell(p){return `<div class="patient-cell"><div class="patient-initial">${initials(p.name)}</div><div><b>${escapeHTML(p.name)}</b><small>${escapeHTML(p.id)} · ${p.age} yrs</small></div></div>`;}
+function patientCell(p){return `<div class="patient-cell">${patientAvatar(p)}<div><b>${escapeHTML(p.name)}</b><small>${escapeHTML(p.id)} · ${p.age} yrs</small></div></div>`;}
 function renderOverview(){
  const rows=sorted().slice(0,5).map(p=>`<tr><td>${patientCell(p)}</td><td>${escapeHTML(p.symptoms)}</td><td><span class="priority ${p.priority.toLowerCase()}">${p.priority} · ${priorityLabel(p.priority)}</span></td><td>${escapeHTML(p.wait)}</td><td><span class="status ${p.status==="Pending review"?"pending":p.status.toLowerCase()}">${escapeHTML(p.status)}</span></td></tr>`).join("");
  $("overviewRows").innerHTML=rows||`<tr><td colspan="5" class="empty-state">No patients in queue.</td></tr>`;
@@ -46,6 +55,61 @@ document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=
 $("mobileMenu").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
 $("queueSearch").addEventListener("input",renderQueue);$("priorityFilter").addEventListener("change",renderQueue);$("statusFilter").addEventListener("change",renderQueue);
 function showToast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
+function clearPhotoPreview(){
+ if(photoPreviewUrl)URL.revokeObjectURL(photoPreviewUrl);
+ photoPreviewUrl=undefined;
+ $("photoPreview").removeAttribute("src");
+ $("photoPreviewWrap").hidden=true;
+}
+function photoFileError(file){
+ if(file.size>MAX_PHOTO_BYTES)return "Photo must be 5 MB or smaller.";
+ if(file.type&&!PHOTO_TYPES.includes(file.type))return "Choose a JPEG or PNG photo.";
+ return "";
+}
+$("patientPhoto").addEventListener("change",()=>{
+ clearPhotoPreview();
+ const file=$("patientPhoto").files[0];
+ if(!file)return;
+ const validationError=photoFileError(file);
+ if(validationError){
+  $("patientPhoto").value="";
+  showToast(validationError);
+  return;
+ }
+ photoPreviewUrl=URL.createObjectURL(file);
+ $("photoPreview").src=photoPreviewUrl;
+ $("photoPreviewWrap").hidden=false;
+});
+$("patientForm").addEventListener("reset",clearPhotoPreview);
+let photoTargetId="";
+document.addEventListener("click",event=>{
+ const button=event.target.closest("[data-photo-upload]");
+ if(!button)return;
+ photoTargetId=button.dataset.photoUpload;
+ $("patientPhotoUpdate").value="";
+ $("patientPhotoUpdate").click();
+});
+$("patientPhotoUpdate").addEventListener("change",async()=>{
+ const file=$("patientPhotoUpdate").files[0],patientId=photoTargetId;
+ photoTargetId="";
+ if(!file||!patientId)return;
+ const validationError=photoFileError(file);
+ if(validationError){showToast(validationError);return;}
+ const formData=new FormData();
+ formData.append("photo",file);
+ try{
+  const response=await fetch(`/api/patients/${encodeURIComponent(patientId)}/photo`,{method:"POST",body:formData});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||"Could not save patient photo.");
+  await loadDatabaseData();
+  showToast("Patient photo updated.");
+ }catch(error){
+  console.error("Photo upload failed:",error);
+  showToast(error.message||"Could not save patient photo.");
+ }finally{
+  $("patientPhotoUpdate").value="";
+ }
+});
 function triageDemo(data){
  const s=data.symptoms.toLowerCase(), spo2=Number(data.spo2), hr=Number(data.hr), temp=Number(data.temp), reasons=[];
  // Explicitly illustrative thresholds for synthetic UI testing only; not a clinical protocol.
@@ -66,11 +130,14 @@ $("patientForm").addEventListener("submit", async e=>{
  const data={id:$("patientId").value.trim(),name:$("patientName").value.trim(),age:Number($("age").value),sex:$("sex").value,symptoms:$("symptoms").value.trim(),duration:$("duration").value.trim(),history:$("history").value.trim(),bp:$("bp").value.trim(),hr:$("hr").value.trim(),spo2:$("spo2").value.trim(),temp:$("temp").value.trim(),rr:$("rr").value.trim()};
  if(patients.some(p=>p.id.toLowerCase()===data.id.toLowerCase())){showToast("That patient ID already exists.");return;}
  try {
-  const response=await fetch("/api/triage/assess",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...data,patient_id:data.id})});
+  const photoFile=$("patientPhoto").files[0],formData=new FormData();
+  Object.entries({...data,patient_id:data.id}).forEach(([key,value])=>formData.append(key,String(value)));
+  if(photoFile)formData.append("photo",photoFile);
+  const response=await fetch("/api/triage/assess",{method:"POST",body:formData});
   const result=await response.json();
   if(!response.ok){showToast(result.error||"Assessment failed");return;}
   const vitals=[data.bp?`BP ${data.bp}`:"",data.hr?`HR ${data.hr}`:"",data.spo2?`SpO₂ ${data.spo2}%`:"",data.temp?`Temp ${data.temp}°C`:""].filter(Boolean).join(" · ")||"No vitals entered";
-  const p={...data,vitals,priority:result.priority,reason:result.reasons,wait:"Just now",status:"Pending review",missing:result.missing};
+  const p={...data,vitals,priority:result.priority,reason:result.reasons,wait:"Just now",status:"Pending review",missing:result.missing,hasPhoto:Boolean(photoFile)};
   patients.push(p);currentAssessment=p;
   await loadDatabaseData();
   addActivity("New assessment generated",`${p.id} · ${p.priority} suggested · awaiting nurse review`);
@@ -82,7 +149,7 @@ $("patientForm").addEventListener("submit", async e=>{
 });
 function showAssessment(p){
  const cls=p.priority.toLowerCase();
- $("assessmentContent").innerHTML=`<div class="patient-cell" style="margin:15px 0"><div class="patient-initial">${initials(p.name)}</div><div><b>${escapeHTML(p.name)}</b><small>${escapeHTML(p.id)} · ${p.age} yrs</small></div></div><div class="result-priority" style="color:${p.priority==="P1"?"#d34d50":p.priority==="P2"?"#ce8128":"#3977d5"}">${p.priority} · ${priorityLabel(p.priority)}</div><p>This is an illustrative decision-support suggestion. A qualified nurse must review the case and decide the next action.</p><div class="reason-box"><b>Why this was flagged</b><ul>${p.reason.map(r=>`<li>${escapeHTML(r)}</li>`).join("")}</ul>${p.missing.length?`<p><b>Missing information:</b> ${escapeHTML(p.missing.join(", "))}. Missing values are not assumed normal.</p>`:""}</div><div class="modal-actions"><button class="btn btn-primary" id="modalReview">Review decision</button><button class="btn btn-ghost" id="modalClose2">Close</button></div>`;
+ $("assessmentContent").innerHTML=`<div class="patient-cell" style="margin:15px 0">${patientAvatar(p)}<div><b>${escapeHTML(p.name)}</b><small>${escapeHTML(p.id)} · ${p.age} yrs</small></div></div><div class="result-priority" style="color:${p.priority==="P1"?"#d34d50":p.priority==="P2"?"#ce8128":"#3977d5"}">${p.priority} · ${priorityLabel(p.priority)}</div><p>This is an illustrative decision-support suggestion. A qualified nurse must review the case and decide the next action.</p><div class="reason-box"><b>Why this was flagged</b><ul>${p.reason.map(r=>`<li>${escapeHTML(r)}</li>`).join("")}</ul>${p.missing.length?`<p><b>Missing information:</b> ${escapeHTML(p.missing.join(", "))}. Missing values are not assumed normal.</p>`:""}</div><div class="modal-actions"><button class="btn btn-primary" id="modalReview">Review decision</button><button class="btn btn-ghost" id="modalClose2">Close</button></div>`;
  $("assessmentModal").classList.add("show");$("assessmentModal").setAttribute("aria-hidden","false");
  $("modalReview").onclick=()=>{closeModal();openReview(p.id);};$("modalClose2").onclick=closeModal;
 }
@@ -90,12 +157,12 @@ function closeModal(){$("assessmentModal").classList.remove("show");$("assessmen
 $("closeModal").addEventListener("click",closeModal);$("assessmentModal").addEventListener("click",e=>{if(e.target===$("assessmentModal"))closeModal();});
 function openReview(id){
  const p=patients.find(x=>x.id===id);if(!p)return;
- $("assessmentContent").innerHTML=`<div class="modal-kicker">NURSE REVIEW · ${escapeHTML(p.id)}</div><h2>Confirm clinical decision</h2><p>Suggested priority: <span class="priority ${p.priority.toLowerCase()}">${p.priority} · ${priorityLabel(p.priority)}</span></p><div class="reason-box"><b>System rationale</b><ul>${p.reason.map(r=>`<li>${escapeHTML(r)}</li>`).join("")}</ul>${p.missing.length?`<p>Missing: ${escapeHTML(p.missing.join(", "))}</p>`:""}</div><label style="font-size:10px;color:#68798e">Nurse note (optional)<textarea id="nurseNote" rows="2" style="width:100%;margin-top:7px;border:1px solid #e1e7ef;border-radius:6px;padding:9px;font:11px 'DM Sans'" placeholder="Add review note..."></textarea></label><div class="modal-actions"><button class="btn btn-primary" id="confirmBtn">Confirm</button><button class="btn btn-ghost" id="overrideBtn">Override</button><button class="btn btn-ghost" id="abstainBtn">Abstain</button></div><p style="font-size:9px">Demo only. This action records a prototype audit event; it does not route or treat a real patient.</p>`;
+ $("assessmentContent").innerHTML=`<div class="modal-kicker">DEMO REVIEW · ${escapeHTML(p.id)}</div><h2>Record review decision</h2><p>Suggested priority: <span class="priority ${p.priority.toLowerCase()}">${p.priority} · ${priorityLabel(p.priority)}</span></p><div class="reason-box"><b>System rationale</b><ul>${p.reason.map(r=>`<li>${escapeHTML(r)}</li>`).join("")}</ul>${p.missing.length?`<p>Missing: ${escapeHTML(p.missing.join(", "))}</p>`:""}</div><label style="font-size:10px;color:#68798e">Reviewer note (optional)<textarea id="nurseNote" rows="2" style="width:100%;margin-top:7px;border:1px solid #e1e7ef;border-radius:6px;padding:9px;font:11px 'DM Sans'" placeholder="Add review note..."></textarea></label><div class="modal-actions"><button class="btn btn-primary" id="confirmBtn">Confirm</button><button class="btn btn-ghost" id="overrideBtn">Override</button><button class="btn btn-ghost" id="abstainBtn">Abstain</button></div><p style="font-size:9px">Unauthenticated local demo. This action records an audit event; it does not route or treat a real patient.</p>`;
  $("assessmentModal").classList.add("show");$("assessmentModal").setAttribute("aria-hidden","false");
- [["confirmBtn","Confirmed","Nurse confirmed suggestion"],["overrideBtn","Overridden","Nurse override recorded"],["abstainBtn","Abstained","Nurse abstained; further assessment needed"]].forEach(([bid,status,detail])=>$(bid).onclick=()=>{
+ [["confirmBtn","Confirmed","Demo user confirmed suggestion"],["overrideBtn","Overridden","Demo user recorded override"],["abstainBtn","Abstained","Demo user abstained; further assessment needed"]].forEach(([bid,status,detail])=>$(bid).onclick=()=>{
   const note=$("nurseNote").value.trim();
-  fetch(`/api/patients/${encodeURIComponent(p.id)}/review`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({status,actor:"Alex Smith, RN",note})})
-   .then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error||"Review failed");p.status=status;addActivity(`Nurse ${status.toLowerCase()}`,`${p.id} · ${detail}`);return loadDatabaseData();})
+  fetch(`/api/patients/${encodeURIComponent(p.id)}/review`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({status,note})})
+   .then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error||"Review failed");p.status=status;addActivity(`Review ${status.toLowerCase()}`,`${p.id} · ${detail}`);return loadDatabaseData();})
    .then(()=>{renderAll();closeModal();showToast(`Review decision recorded for ${p.id}.`);})
    .catch(error=>{console.error("Backend error:",error);showToast(error.message||"Review could not be saved");});
  });
@@ -114,11 +181,13 @@ async function loadDatabaseData(){
   const auditData=await auditResponse.json();
   patients=patientData.patients.map(row=>{
    const vitals=[row.bp?`BP ${row.bp}`:"",row.hr?`HR ${row.hr}`:"",row.spo2?`SpO₂ ${row.spo2}%`:"",row.temp?`Temp ${row.temp}°C`:""].filter(Boolean).join(" · ")||"No vitals entered";
-   return {id:row.id,name:row.name,age:row.age,sex:row.sex,symptoms:row.symptoms,duration:row.duration,history:row.history,bp:row.bp,hr:row.hr,spo2:row.spo2,temp:row.temp,rr:row.rr,vitals,priority:row.priority||"P5",reason:parseJsonArray(row.reasons_json,["Assessment pending"]),wait:"Just now",status:row.review_status||"Pending review",missing:parseJsonArray(row.missing_json)};
+   return {id:row.id,name:row.name,age:row.age,sex:row.sex,symptoms:row.symptoms,duration:row.duration,history:row.history,bp:row.bp,hr:row.hr,spo2:row.spo2,temp:row.temp,rr:row.rr,vitals,priority:row.priority||"P5",reason:parseJsonArray(row.reasons_json,["Assessment pending"]),wait:"Just now",status:row.review_status||"Pending review",missing:parseJsonArray(row.missing_json),hasPhoto:Boolean(row.has_photo)};
   });
   audit=auditData.audit.map(row=>({time:row.created_at?new Date(row.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"",id:row.patient_id,event:row.event,detail:row.details||"",actor:row.actor}));
   $("activityList").innerHTML=audit.slice(0,8).map(a=>`<div class="activity-item"><div class="activity-dot">◷</div><div><b>${escapeHTML(a.event)}</b><p>${escapeHTML(a.id)} · ${escapeHTML(a.detail)}</p><small>${escapeHTML(a.time)} · Today</small></div></div>`).join("")||`<div class="activity-item"><div class="activity-dot">◷</div><div><b>No activity yet</b><p>Database actions will appear here.</p></div></div>`;
   renderAll();
  }catch(error){console.error("Database load failed:",error);showToast("Could not load SQLite data");}
 }
+$("todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"}).toUpperCase();
+$("currentYear").textContent=String(new Date().getFullYear());
 loadDatabaseData();
