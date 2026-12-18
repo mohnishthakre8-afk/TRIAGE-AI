@@ -3,6 +3,8 @@ const nowTime = () => new Date().toLocaleTimeString([], {hour:"2-digit", minute:
 let patients = [];
 let audit = [];
 let currentAssessment = null;
+let currentUser = null;
+let csrfToken = "";
 let photoPreviewUrl;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const PHOTO_TYPES = ["image/jpeg","image/png"];
@@ -11,8 +13,18 @@ function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;",
 function initials(name){return name.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase();}
 function priorityLabel(p){return ({P1:"Immediate",P2:"Very urgent",P3:"Urgent",P4:"Less urgent",P5:"Routine"})[p];}
 function sorted(){return [...patients].sort((a,b)=>priorityOrder[a.priority]-priorityOrder[b.priority]);}
+function canWrite(){return currentUser&&currentUser.role!=="doctor";}
+async function apiFetch(url,options={}){
+ const headers=new Headers(options.headers||{});
+ const method=(options.method||"GET").toUpperCase();
+ if(["POST","PUT","PATCH","DELETE"].includes(method)&&csrfToken)headers.set("X-CSRF-Token",csrfToken);
+ const response=await fetch(url,{...options,headers,credentials:"same-origin"});
+ if(response.status===401)window.location.replace("/login");
+ return response;
+}
 function patientAvatar(p){
  const avatar=p.hasPhoto?`<img src="/api/patients/${encodeURIComponent(p.id)}/photo" alt="" loading="lazy">`:escapeHTML(initials(p.name));
+ if(!canWrite())return `<span class="patient-initial">${avatar}</span>`;
  const action=p.hasPhoto?"Change":"Upload";
  return `<button type="button" class="patient-initial photo-button" data-photo-upload="${escapeHTML(p.id)}" title="${action} patient photo" aria-label="${action} profile photo for ${escapeHTML(p.name)}">${avatar}</button>`;
 }
@@ -36,7 +48,7 @@ function renderOverview(){
 function renderQueue(){
  const q=($("queueSearch").value||"").toLowerCase(), pr=$("priorityFilter").value, st=$("statusFilter").value;
  const list=sorted().filter(p=>(pr==="all"||p.priority===pr)&&(st==="all"||p.status===st)&&[p.id,p.name,p.symptoms].join(" ").toLowerCase().includes(q));
- $("queueRows").innerHTML=list.map(p=>`<tr><td>${patientCell(p)}</td><td>${escapeHTML(p.symptoms)}</td><td>${escapeHTML(p.vitals||"Not recorded")}<br><small>${p.missing.length?`Missing: ${escapeHTML(p.missing.join(", "))}`:"Available data entered"}</small></td><td><span class="priority ${p.priority.toLowerCase()}">${p.priority} · ${priorityLabel(p.priority)}</span></td><td><span class="status ${p.status==="Pending review"?"pending":p.status.toLowerCase()}">${escapeHTML(p.status)}</span></td><td>${p.status==="Pending review"?`<button class="action-btn" data-review="${escapeHTML(p.id)}">Review</button>`:`<span class="muted">Recorded</span>`}</td></tr>`).join("")||`<tr><td colspan="6" class="empty-state">No matching patients found.</td></tr>`;
+ $("queueRows").innerHTML=list.map(p=>`<tr><td>${patientCell(p)}</td><td>${escapeHTML(p.symptoms)}</td><td>${escapeHTML(p.vitals||"Not recorded")}<br><small>${p.missing.length?`Missing: ${escapeHTML(p.missing.join(", "))}`:"Available data entered"}</small></td><td><span class="priority ${p.priority.toLowerCase()}">${p.priority} · ${priorityLabel(p.priority)}</span></td><td><span class="status ${p.status==="Pending review"?"pending":p.status.toLowerCase()}">${escapeHTML(p.status)}</span></td><td>${canWrite()?(p.status==="Pending review"?`<button class="action-btn" data-review="${escapeHTML(p.id)}">Review</button>`:`<span class="muted">Recorded</span>`):`<span class="muted">Read only</span>`}</td></tr>`).join("")||`<tr><td colspan="6" class="empty-state">No matching patients found.</td></tr>`;
  $("queueRows").querySelectorAll("[data-review]").forEach(b=>b.addEventListener("click",()=>openReview(b.dataset.review)));
 }
 function renderAudit(){
@@ -44,6 +56,7 @@ function renderAudit(){
 }
 function renderAll(){renderStats();renderOverview();renderQueue();renderAudit();}
 function showView(name){
+ if(name==="intake"&&!canWrite())return;
  document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
  const view=$("view-"+name); if(view)view.classList.add("active");
  document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
@@ -54,6 +67,22 @@ document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",(
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
 $("mobileMenu").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
 $("queueSearch").addEventListener("input",renderQueue);$("priorityFilter").addEventListener("change",renderQueue);$("statusFilter").addEventListener("change",renderQueue);
+function applyRolePermissions(){
+ const writable=canWrite();
+ document.querySelectorAll("[data-write-role]").forEach(element=>{element.hidden=!writable;});
+ $("profileName").textContent=currentUser.email;
+ $("profileRole").textContent=`${currentUser.role} · signed in`;
+ const avatar=initials(currentUser.email);
+ $("profileAvatar").textContent=avatar;
+ $("topAvatar").textContent=avatar;
+}
+$("logoutButton").addEventListener("click",async()=>{
+ try{
+  const response=await apiFetch("/api/auth/logout",{method:"POST"});
+  if(!response.ok)throw new Error("Could not sign out.");
+  window.location.replace("/login");
+ }catch(error){showToast(error.message||"Could not sign out.");}
+});
 function showToast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
 function clearPhotoPreview(){
  if(photoPreviewUrl)URL.revokeObjectURL(photoPreviewUrl);
@@ -98,7 +127,7 @@ $("patientPhotoUpdate").addEventListener("change",async()=>{
  const formData=new FormData();
  formData.append("photo",file);
  try{
-  const response=await fetch(`/api/patients/${encodeURIComponent(patientId)}/photo`,{method:"POST",body:formData});
+  const response=await apiFetch(`/api/patients/${encodeURIComponent(patientId)}/photo`,{method:"POST",body:formData});
   const result=await response.json();
   if(!response.ok)throw new Error(result.error||"Could not save patient photo.");
   await loadDatabaseData();
@@ -133,7 +162,7 @@ $("patientForm").addEventListener("submit", async e=>{
   const photoFile=$("patientPhoto").files[0],formData=new FormData();
   Object.entries({...data,patient_id:data.id}).forEach(([key,value])=>formData.append(key,String(value)));
   if(photoFile)formData.append("photo",photoFile);
-  const response=await fetch("/api/triage/assess",{method:"POST",body:formData});
+  const response=await apiFetch("/api/triage/assess",{method:"POST",body:formData});
   const result=await response.json();
   if(!response.ok){showToast(result.error||"Assessment failed");return;}
   const vitals=[data.bp?`BP ${data.bp}`:"",data.hr?`HR ${data.hr}`:"",data.spo2?`SpO₂ ${data.spo2}%`:"",data.temp?`Temp ${data.temp}°C`:""].filter(Boolean).join(" · ")||"No vitals entered";
@@ -156,12 +185,13 @@ function showAssessment(p){
 function closeModal(){$("assessmentModal").classList.remove("show");$("assessmentModal").setAttribute("aria-hidden","true");}
 $("closeModal").addEventListener("click",closeModal);$("assessmentModal").addEventListener("click",e=>{if(e.target===$("assessmentModal"))closeModal();});
 function openReview(id){
+ if(!canWrite())return;
  const p=patients.find(x=>x.id===id);if(!p)return;
- $("assessmentContent").innerHTML=`<div class="modal-kicker">DEMO REVIEW · ${escapeHTML(p.id)}</div><h2>Record review decision</h2><p>Suggested priority: <span class="priority ${p.priority.toLowerCase()}">${p.priority} · ${priorityLabel(p.priority)}</span></p><div class="reason-box"><b>System rationale</b><ul>${p.reason.map(r=>`<li>${escapeHTML(r)}</li>`).join("")}</ul>${p.missing.length?`<p>Missing: ${escapeHTML(p.missing.join(", "))}</p>`:""}</div><label style="font-size:10px;color:#68798e">Reviewer note (optional)<textarea id="nurseNote" rows="2" style="width:100%;margin-top:7px;border:1px solid #e1e7ef;border-radius:6px;padding:9px;font:11px 'DM Sans'" placeholder="Add review note..."></textarea></label><div class="modal-actions"><button class="btn btn-primary" id="confirmBtn">Confirm</button><button class="btn btn-ghost" id="overrideBtn">Override</button><button class="btn btn-ghost" id="abstainBtn">Abstain</button></div><p style="font-size:9px">Unauthenticated local demo. This action records an audit event; it does not route or treat a real patient.</p>`;
+ $("assessmentContent").innerHTML=`<div class="modal-kicker">DEMO REVIEW · ${escapeHTML(p.id)}</div><h2>Record review decision</h2><p>Suggested priority: <span class="priority ${p.priority.toLowerCase()}">${p.priority} · ${priorityLabel(p.priority)}</span></p><div class="reason-box"><b>System rationale</b><ul>${p.reason.map(r=>`<li>${escapeHTML(r)}</li>`).join("")}</ul>${p.missing.length?`<p>Missing: ${escapeHTML(p.missing.join(", "))}</p>`:""}</div><label style="font-size:10px;color:#68798e">Reviewer note (optional)<textarea id="nurseNote" rows="2" style="width:100%;margin-top:7px;border:1px solid #e1e7ef;border-radius:6px;padding:9px;font:11px 'DM Sans'" placeholder="Add review note..."></textarea></label><div class="modal-actions"><button class="btn btn-primary" id="confirmBtn">Confirm</button><button class="btn btn-ghost" id="overrideBtn">Override</button><button class="btn btn-ghost" id="abstainBtn">Abstain</button></div><p style="font-size:9px">Authenticated prototype action; this does not route or treat a real patient.</p>`;
  $("assessmentModal").classList.add("show");$("assessmentModal").setAttribute("aria-hidden","false");
- [["confirmBtn","Confirmed","Demo user confirmed suggestion"],["overrideBtn","Overridden","Demo user recorded override"],["abstainBtn","Abstained","Demo user abstained; further assessment needed"]].forEach(([bid,status,detail])=>$(bid).onclick=()=>{
+ [["confirmBtn","Confirmed",`${currentUser.email} confirmed suggestion`],["overrideBtn","Overridden",`${currentUser.email} recorded override`],["abstainBtn","Abstained",`${currentUser.email} abstained; further assessment needed`]].forEach(([bid,status,detail])=>$(bid).onclick=()=>{
   const note=$("nurseNote").value.trim();
-  fetch(`/api/patients/${encodeURIComponent(p.id)}/review`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({status,note})})
+  apiFetch(`/api/patients/${encodeURIComponent(p.id)}/review`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({status,note})})
    .then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error||"Review failed");p.status=status;addActivity(`Review ${status.toLowerCase()}`,`${p.id} · ${detail}`);return loadDatabaseData();})
    .then(()=>{renderAll();closeModal();showToast(`Review decision recorded for ${p.id}.`);})
    .catch(error=>{console.error("Backend error:",error);showToast(error.message||"Review could not be saved");});
@@ -175,7 +205,7 @@ $("exportAudit").addEventListener("click",()=>{
 function parseJsonArray(value,fallback=[]){try{return JSON.parse(value||"[]")}catch{return fallback}}
 async function loadDatabaseData(){
  try{
-  const [patientResponse,auditResponse]=await Promise.all([fetch("/api/patients"),fetch("/api/audit")]);
+  const [patientResponse,auditResponse]=await Promise.all([apiFetch("/api/patients"),apiFetch("/api/audit")]);
   if(!patientResponse.ok||!auditResponse.ok)throw new Error("API request failed");
   const patientData=await patientResponse.json();
   const auditData=await auditResponse.json();
@@ -190,4 +220,19 @@ async function loadDatabaseData(){
 }
 $("todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"}).toUpperCase();
 $("currentYear").textContent=String(new Date().getFullYear());
-loadDatabaseData();
+async function initializeSession(){
+ try{
+  const userResponse=await apiFetch("/api/auth/me");
+  if(!userResponse.ok){window.location.replace("/login");return;}
+  currentUser=(await userResponse.json()).user;
+  const csrfResponse=await apiFetch("/api/auth/csrf");
+  if(!csrfResponse.ok)throw new Error("Could not initialize the secure session.");
+  csrfToken=(await csrfResponse.json()).csrf_token;
+  applyRolePermissions();
+  await loadDatabaseData();
+ }catch(error){
+  console.error("Session initialization failed:",error);
+  showToast(error.message||"Could not initialize the secure session.");
+ }
+}
+initializeSession();

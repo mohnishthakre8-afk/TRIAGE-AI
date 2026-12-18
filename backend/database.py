@@ -42,6 +42,15 @@ MIGRATIONS = {
       updated_at TEXT NOT NULL,
       FOREIGN KEY(patient_id) REFERENCES patients(id) ON DELETE CASCADE);
     """,
+    4: """
+    CREATE TABLE IF NOT EXISTS auth_login_failures(
+      email_hash TEXT PRIMARY KEY,
+      attempt_count INTEGER NOT NULL,
+      window_started_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS app_metadata(
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL);
+    """,
 }
 
 

@@ -1,13 +1,32 @@
 from io import BytesIO
+import hashlib
+import hmac
 import os
+import re
+import secrets
 import sqlite3
+import time
 import warnings
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from flask import Flask, Response, current_app, jsonify, redirect, request, send_from_directory
+import click
+from flask import (
+    Flask,
+    Response,
+    current_app,
+    g,
+    jsonify,
+    redirect,
+    request,
+    send_from_directory,
+    session,
+)
 from flask_cors import CORS
 from PIL import Image, ImageOps, UnidentifiedImageError
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import check_password_hash, generate_password_hash
 
 if __package__:
     from .database import close_db, get_db, init_db
@@ -17,9 +36,11 @@ else:
     from triage_engine import assess_patient
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
-DEMO_ACTOR = "Local demo user"
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 MAX_PHOTO_DIMENSION = 4096
+LOGIN_FAILURE_LIMIT = 5
+LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
+DUMMY_PASSWORD_HASH = generate_password_hash("invalid-login-timing-placeholder")
 MAX_TEXT_LENGTHS = {
     "patient_id": 50,
     "name": 200,
@@ -37,6 +58,54 @@ def now():
 
 def error(message, status=400):
     return jsonify({"error": message}), status
+
+
+def valid_csrf_token():
+    expected = session.get("csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    return bool(
+        expected
+        and supplied
+        and hmac.compare_digest(str(expected), supplied)
+    )
+
+
+def login_email_hash(email, remote_address):
+    secret = str(current_app.secret_key).encode("utf-8")
+    identity = f"{email}\0{remote_address}".encode("utf-8")
+    return hmac.new(secret, identity, hashlib.sha256).hexdigest()
+
+
+def login_is_limited(db, email_hash, current_time):
+    row = db.execute(
+        "SELECT attempt_count,window_started_at FROM auth_login_failures WHERE email_hash=?",
+        (email_hash,),
+    ).fetchone()
+    return bool(
+        row
+        and current_time - row["window_started_at"] < LOGIN_FAILURE_WINDOW_SECONDS
+        and row["attempt_count"] >= LOGIN_FAILURE_LIMIT
+    )
+
+
+def record_login_failure(db, email_hash, current_time):
+    row = db.execute(
+        "SELECT attempt_count,window_started_at FROM auth_login_failures WHERE email_hash=?",
+        (email_hash,),
+    ).fetchone()
+    if row is None or current_time - row["window_started_at"] >= LOGIN_FAILURE_WINDOW_SECONDS:
+        db.execute(
+            """INSERT INTO auth_login_failures(email_hash,attempt_count,window_started_at)
+            VALUES (?,1,?) ON CONFLICT(email_hash) DO UPDATE SET
+            attempt_count=1,window_started_at=excluded.window_started_at""",
+            (email_hash, current_time),
+        )
+    else:
+        db.execute(
+            "UPDATE auth_login_failures SET attempt_count=attempt_count+1 WHERE email_hash=?",
+            (email_hash,),
+        )
+    db.commit()
 
 
 def json_object():
@@ -182,11 +251,24 @@ def validate_patient(data):
 def create_app(test_config=None):
     app = Flask(__name__, static_folder=str(FRONTEND_DIR), static_url_path="")
     app_env = os.getenv("APP_ENV", "development").lower()
+    secret_key = os.getenv("TRIAGE_SECRET_KEY")
+    explicit_secret_key = bool(secret_key)
+    explicit_database_path = bool(os.getenv("TRIAGE_DATABASE_PATH"))
+    if not secret_key:
+        if app_env in {"production", "prod"}:
+            raise RuntimeError("TRIAGE_SECRET_KEY must be configured outside development.")
+        secret_key = secrets.token_urlsafe(48)
     app.config.from_mapping(
         APP_ENV=app_env,
+        SECRET_KEY=secret_key,
         DATABASE_PATH=os.getenv(
             "TRIAGE_DATABASE_PATH", str(Path(__file__).with_name("triageai.db"))
         ),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=app_env in {"production", "prod"},
+        PERMANENT_SESSION_LIFETIME=8 * 60 * 60,
+        TRUST_PROXY=os.getenv("TRIAGE_TRUST_PROXY") == "1",
         MAX_CONTENT_LENGTH=MAX_PHOTO_BYTES + 64 * 1024,
         CORS_ORIGINS=[
             origin.strip()
@@ -196,18 +278,95 @@ def create_app(test_config=None):
     )
     if test_config:
         app.config.update(test_config)
+        explicit_secret_key = explicit_secret_key or bool(test_config.get("SECRET_KEY"))
+        explicit_database_path = explicit_database_path or bool(
+            test_config.get("DATABASE_PATH")
+        )
+
+    production_mode = app.config["APP_ENV"] in {"production", "prod"}
+    if production_mode and not explicit_secret_key:
+        raise RuntimeError("TRIAGE_SECRET_KEY must be configured outside development.")
+    if production_mode and len(str(app.config["SECRET_KEY"])) < 32:
+        raise RuntimeError("TRIAGE_SECRET_KEY must contain at least 32 characters.")
+    if production_mode and not explicit_database_path:
+        raise RuntimeError(
+            "Set TRIAGE_DATABASE_PATH to an isolated synthetic-data database before tunneling."
+        )
+    app.config["SESSION_COOKIE_SECURE"] = production_mode
+    if app.config["TRUST_PROXY"]:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
 
     if app.config["CORS_ORIGINS"]:
+        if "*" in app.config["CORS_ORIGINS"]:
+            raise RuntimeError("Wildcard CORS origins are not allowed with session auth.")
         CORS(
             app,
             resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
-            allow_headers=["Content-Type"],
+            supports_credentials=True,
+            allow_headers=["Content-Type", "X-CSRF-Token"],
         )
 
     app.teardown_appcontext(close_db)
 
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        if request.path.startswith("/api/") or request.path in {"/", "/login"}:
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.before_request
+    def require_authentication_and_csrf():
+        if request.path in {
+            "/login",
+            "/api/health",
+            "/api/auth/csrf",
+            "/api/auth/login",
+        } or request.endpoint == "static":
+            return None
+
+        user_id = session.get("user_id")
+        if user_id is None:
+            if request.path.startswith("/api/"):
+                return error("Authentication required.", 401)
+            return redirect("/login")
+
+        user = get_db().execute(
+            "SELECT id,email,role,is_active FROM users WHERE id=?", (user_id,)
+        ).fetchone()
+        if user is None or not user["is_active"]:
+            session.clear()
+            if request.path.startswith("/api/"):
+                return error("Authentication required.", 401)
+            return redirect("/login")
+        g.current_user = user
+
+        method = request.method
+        path = request.path
+        write_roles = None
+        if (method, path) in {
+            ("POST", "/api/patients"),
+            ("POST", "/api/triage/assess"),
+        }:
+            write_roles = {"admin", "nurse"}
+        elif method == "POST" and re.fullmatch(
+            r"/api/patients/[^/]+/(?:photo|review)", path
+        ):
+            write_roles = {"admin", "nurse"}
+        elif method == "POST" and path == "/api/auth/logout":
+            write_roles = {"admin", "doctor", "nurse"}
+
+        if write_roles is not None and user["role"] not in write_roles:
+            return error("This role does not have permission to make changes.", 403)
+        if path.startswith("/api/") and method in {"POST", "PUT", "PATCH", "DELETE"}:
+            if not valid_csrf_token():
+                return error("A valid CSRF token is required.", 400)
+        return None
+
     @app.errorhandler(413)
-    def handle_request_too_large(exc):
+    def handle_request_too_large(_exc):
         return error("Request body is too large.", 413)
 
     @app.get("/")
@@ -216,7 +375,9 @@ def create_app(test_config=None):
 
     @app.get("/login")
     def login_page():
-        return redirect("/")
+        if session.get("user_id") is not None:
+            return redirect("/")
+        return send_from_directory(FRONTEND_DIR, "login.html")
 
     @app.get("/api/health")
     def health():
@@ -224,9 +385,83 @@ def create_app(test_config=None):
             {
                 "status": "ok",
                 "service": "TriageAI demo API",
-                "warning": "Unauthenticated local demo; synthetic data only, not for clinical use.",
+                "warning": "Authenticated prototype; synthetic data only, not for clinical use.",
             }
         )
+
+    @app.get("/api/auth/csrf")
+    def csrf_token():
+        token = session.get("csrf_token")
+        if token is None:
+            token = secrets.token_urlsafe(32)
+            session["csrf_token"] = token
+        return jsonify({"csrf_token": token})
+
+    @app.post("/api/auth/login")
+    def login():
+        if not valid_csrf_token():
+            return error("A valid CSRF token is required.", 400)
+        data = json_object()
+        if data is None:
+            return error("A JSON object is required.")
+        email = data.get("email")
+        password = data.get("password")
+        if (
+            not isinstance(email, str)
+            or not isinstance(password, str)
+            or not email.strip()
+            or len(email) > 254
+            or len(password) > 1024
+        ):
+            return error("Email and password are required.")
+
+        normalized_email = email.strip().lower()
+        email_hash = login_email_hash(normalized_email, request.remote_addr or "")
+        current_time = int(time.time())
+        db = get_db()
+        if login_is_limited(db, email_hash, current_time):
+            return error("Too many failed sign-in attempts. Try again in 15 minutes.", 429)
+
+        user = db.execute(
+            "SELECT id,email,password_hash,role,is_active FROM users WHERE email=?",
+            (normalized_email,),
+        ).fetchone()
+        password_hash = user["password_hash"] if user is not None else DUMMY_PASSWORD_HASH
+        password_matches = check_password_hash(password_hash, password)
+        if user is None or not user["is_active"] or not password_matches:
+            record_login_failure(db, email_hash, current_time)
+            return error("Email or password is incorrect.", 401)
+
+        db.execute("DELETE FROM auth_login_failures WHERE email_hash=?", (email_hash,))
+        db.commit()
+        session.clear()
+        session.permanent = True
+        session["user_id"] = user["id"]
+        session["csrf_token"] = secrets.token_urlsafe(32)
+        return jsonify(
+            {
+                "user": {
+                    "email": user["email"],
+                    "role": user["role"],
+                }
+            }
+        )
+
+    @app.get("/api/auth/me")
+    def current_user():
+        return jsonify(
+            {
+                "user": {
+                    "email": g.current_user["email"],
+                    "role": g.current_user["role"],
+                }
+            }
+        )
+
+    @app.post("/api/auth/logout")
+    def logout():
+        session.clear()
+        return jsonify({"message": "Signed out."})
 
     @app.get("/api/patients")
     def patients():
@@ -290,8 +525,74 @@ def create_app(test_config=None):
     def audit():
         return list_audit()
 
+    @app.cli.command("create-user")
+    @click.option("--email", prompt=True)
+    @click.option(
+        "--role",
+        type=click.Choice(["admin", "doctor", "nurse"], case_sensitive=False),
+        prompt=True,
+    )
+    def create_user_command(email, role):
+        normalized_email = email.strip().lower()
+        if (
+            not normalized_email
+            or len(normalized_email) > 254
+            or "@" not in normalized_email
+            or any(character.isspace() for character in normalized_email)
+        ):
+            raise click.ClickException("Enter a valid email address.")
+        password = click.prompt(
+            "Password (12 characters minimum)", hide_input=True, confirmation_prompt=True
+        )
+        if len(password) < 12:
+            raise click.ClickException("Password must contain at least 12 characters.")
+
+        db = get_db()
+        try:
+            db.execute(
+                """INSERT INTO users(email,password_hash,role,is_active,created_at)
+                VALUES (?,?,?,?,?)""",
+                (
+                    normalized_email,
+                    generate_password_hash(password),
+                    role.lower(),
+                    1,
+                    now(),
+                ),
+            )
+            db.commit()
+        except sqlite3.IntegrityError as exc:
+            db.rollback()
+            raise click.ClickException("A user with that email already exists.") from exc
+        click.echo(f"Created {role.lower()} account for {normalized_email}.")
+
+    database_path = Path(app.config["DATABASE_PATH"])
+    database_was_initialized = database_path.exists() and database_path.stat().st_size > 0
+    if production_mode and database_was_initialized:
+        with closing(sqlite3.connect(database_path)) as existing_db:
+            metadata_table = existing_db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='app_metadata'"
+            ).fetchone()
+            if metadata_table is None:
+                raise RuntimeError(
+                    "The tunnel database is not isolated. Choose a new synthetic-data database path."
+                )
+            marker = existing_db.execute(
+                "SELECT value FROM app_metadata WHERE key='deployment_mode'"
+            ).fetchone()
+            if marker is None or marker[0] != "synthetic-demo":
+                raise RuntimeError(
+                    "The tunnel database is not marked as a synthetic demo database."
+                )
+
     with app.app_context():
         init_db()
+        if production_mode:
+            db = get_db()
+            db.execute(
+                "INSERT OR IGNORE INTO app_metadata(key,value) VALUES ('deployment_mode','synthetic-demo')"
+            )
+            db.commit()
 
     return app
 
@@ -464,7 +765,7 @@ def record_review(patient_id):
         db.execute(
             """INSERT INTO reviews (patient_id,status,note,actor,created_at)
             VALUES (?,?,?,?,?)""",
-            (patient_id, status, note.strip(), DEMO_ACTOR, now()),
+            (patient_id, status, note.strip(), g.current_user["email"], now()),
         )
         db.execute(
             """INSERT INTO audit_log (patient_id,event,details,actor,created_at)
@@ -472,8 +773,8 @@ def record_review(patient_id):
             (
                 patient_id,
                 status,
-                note.strip() or "Demo user recorded " + status.lower(),
-                DEMO_ACTOR,
+                note.strip() or g.current_user["email"] + " recorded " + status.lower(),
+                g.current_user["email"],
                 now(),
             ),
         )

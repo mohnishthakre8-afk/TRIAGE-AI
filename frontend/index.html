@@ -21,14 +21,14 @@
       <div class="nav-label">WORKSPACE</div>
       <nav>
         <button class="nav-item active" data-view="overview"><span>▦</span> Overview</button>
-        <button class="nav-item" data-view="intake"><span>＋</span> Patient intake</button>
+        <button class="nav-item" data-view="intake" data-write-role><span>＋</span> Patient intake</button>
         <button class="nav-item" data-view="queue"><span>☷</span> Triage queue <i id="navQueueCount">6</i></button>
         <button class="nav-item" data-view="audit"><span>◷</span> Audit trail</button>
       </nav>
       <div class="sidebar-bottom">
-        <div class="safety-card"><div class="safety-icon">!</div><b>Local demo only</b><p>No sign-in: anyone with local access can view or change data. Use synthetic data only; never expose this server.</p></div>
+        <div class="safety-card"><div class="safety-icon">!</div><b>Authenticated demo</b><p>Use synthetic examples only. This prototype is not approved for clinical use or real patient information.</p></div>
         <button class="nav-item" data-view="settings"><span>⚙</span> Settings</button>
-        <div class="profile"><div class="avatar">DE</div><div><b>Local demo</b><small>No sign-in · synthetic data only</small></div></div>
+        <div class="profile"><div class="avatar" id="profileAvatar">U</div><div><b id="profileName">Loading account</b><small id="profileRole">Authenticated session</small></div></div>
       </div>
     </aside>
 
@@ -36,11 +36,11 @@
       <header class="topbar">
         <button class="mobile-menu" id="mobileMenu">☰</button>
         <div class="breadcrumb">Workspace <span>/</span> <b id="crumb">Overview</b></div>
-        <div class="top-actions"><div class="system-status"><span></span> Local demo mode</div><button class="icon-btn" aria-label="Notifications">♧<em></em></button><div class="top-avatar">DE</div></div>
+        <div class="top-actions"><div class="system-status"><span></span> Authenticated demo</div><button class="icon-btn" aria-label="Notifications">♧<em></em></button><div class="top-avatar" id="topAvatar">U</div><button type="button" class="btn btn-ghost" id="logoutButton">Sign out</button></div>
       </header>
 
       <section class="view active" id="view-overview">
-        <div class="page-heading"><div><div class="eyebrow" id="todayLabel"></div><h1>TRIAGE AI workspace <span>✦</span></h1><p>Local synthetic-data demonstration.</p></div><button class="btn btn-primary" data-go="intake">＋ Register patient</button></div>
+        <div class="page-heading"><div><div class="eyebrow" id="todayLabel"></div><h1>TRIAGE AI workspace <span>✦</span></h1><p>Authenticated synthetic-data demonstration.</p></div><button class="btn btn-primary" data-go="intake" data-write-role>＋ Register patient</button></div>
         <div class="alert-banner"><div class="alert-symbol">!</div><div><b><span id="criticalCount">2</span> cases need immediate attention</b><p>Review critical flags and confirm the next clinical action.</p></div><button class="text-btn" data-go="queue">Review cases <span>→</span></button></div>
         <div class="stat-grid">
           <article class="stat-card"><div class="stat-top"><span>Patients in queue</span><span class="stat-icon blue">☷</span></div><strong id="statQueue">06</strong><div class="stat-foot"><span class="dot blue-dot"></span> Active OPD queue</div></article>
@@ -52,10 +52,10 @@
           <section class="panel queue-panel"><div class="panel-heading"><div><h2>Priority queue</h2><p>Patients ordered by suggested review priority</p></div><button class="text-btn" data-go="queue">View all <span>→</span></button></div><div class="table-wrap"><table><thead><tr><th>PATIENT</th><th>SYMPTOMS</th><th>AI SUGGESTION</th><th>WAIT</th><th>STATUS</th></tr></thead><tbody id="overviewRows"></tbody></table></div></section>
           <section class="panel activity-panel"><div class="panel-heading"><div><h2>Recent activity</h2><p>Latest system and nurse actions</p></div><span class="live-pill"><i></i> LIVE</span></div><div class="activity-list" id="activityList"></div></section>
         </div>
-        <div class="disclaimer"><span>ⓘ</span><div><b>Unauthenticated decision-support demo</b><p>Anyone with access can view or change this local app's data. Use synthetic data only. Priority suggestions use illustrative rules; they are not a diagnosis or a substitute for approved clinical protocols or professional judgment.</p></div></div>
+        <div class="disclaimer"><span>ⓘ</span><div><b>Prototype decision-support demo</b><p>Use synthetic data only. Priority suggestions use illustrative rules; they are not a diagnosis or a substitute for approved clinical protocols or professional judgment.</p></div></div>
       </section>
 
-      <section class="view" id="view-intake">
+      <section class="view" id="view-intake" data-write-role>
         <div class="page-heading"><div><div class="eyebrow">PATIENT WORKFLOW</div><h1>Patient intake</h1><p>Capture structured information for a nurse-reviewed triage assessment.</p></div><button class="btn btn-ghost" data-go="queue">View queue →</button></div>
         <div class="form-layout">
           <form class="panel intake-form" id="patientForm">
@@ -89,7 +89,7 @@
       </section>
 
       <section class="view" id="view-queue">
-        <div class="page-heading"><div><div class="eyebrow">PATIENT WORKFLOW</div><h1>Triage queue</h1><p>Review suggested priorities and manage nurse confirmations.</p></div><button class="btn btn-primary" data-go="intake">＋ Register patient</button></div>
+        <div class="page-heading"><div><div class="eyebrow">PATIENT WORKFLOW</div><h1>Triage queue</h1><p>Review suggested priorities and manage nurse confirmations.</p></div><button class="btn btn-primary" data-go="intake" data-write-role>＋ Register patient</button></div>
         <div class="queue-toolbar"><div class="searchbox">⌕ <input id="queueSearch" placeholder="Search patient ID, name or symptom..." /></div><select id="priorityFilter"><option value="all">All priorities</option><option value="P1">P1 · Immediate</option><option value="P2">P2 · Very urgent</option><option value="P3">P3 · Urgent</option><option value="P4">P4 · Less urgent</option><option value="P5">P5 · Routine</option></select><select id="statusFilter"><option value="all">All statuses</option><option value="Pending review">Pending review</option><option value="Confirmed">Confirmed</option><option value="Overridden">Overridden</option><option value="Abstained">Abstained</option></select></div>
         <section class="panel"><div class="panel-heading"><div><h2>All patients <span class="count-chip" id="queueTotal">6</span></h2><p>Sorted by suggested priority</p></div><span class="updated-label">Updated just now</span></div><div class="table-wrap"><table class="wide-table"><thead><tr><th>PATIENT</th><th>SYMPTOMS</th><th>VITALS</th><th>SUGGESTED PRIORITY</th><th>REVIEW STATUS</th><th>ACTION</th></tr></thead><tbody id="queueRows"></tbody></table></div></section>
       </section>
@@ -101,7 +101,7 @@
 
       <section class="view" id="view-settings">
         <div class="page-heading"><div><div class="eyebrow">CONFIGURATION</div><h1>Settings</h1><p>Prototype environment and safety information.</p></div></div>
-        <div class="settings-grid"><section class="panel setting-card"><div class="settings-icon">⚙</div><h2>Unauthenticated local demo</h2><p>Anyone with access to this local app can view and change its data. Use synthetic examples only; never enter real patient information or expose this server to a network.</p><div class="setting-row"><span>Decision engine</span><b>Illustrative rules</b></div><div class="setting-row"><span>Access</span><b>No sign-in</b></div><div class="setting-row"><span>Database</span><b>SQLite</b></div></section><section class="panel setting-card"><div class="settings-icon green-bg">✓</div><h2>Safety guardrails</h2><ul class="guard-list"><li>Human review is required for this demo.</li><li>Missing vitals are visibly flagged.</li><li>Suggestions are not diagnoses.</li><li>Clinical thresholds require hospital approval.</li></ul></section></div>
+        <div class="settings-grid"><section class="panel setting-card"><div class="settings-icon">⚙</div><h2>Authenticated demo</h2><p>Sign-in and role checks protect access. Use an isolated synthetic-data database; never enter real patient information or use this prototype for clinical decisions.</p><div class="setting-row"><span>Decision engine</span><b>Illustrative rules</b></div><div class="setting-row"><span>Access</span><b>Role-based sign-in</b></div><div class="setting-row"><span>Database</span><b>SQLite</b></div></section><section class="panel setting-card"><div class="settings-icon green-bg">✓</div><h2>Safety guardrails</h2><ul class="guard-list"><li>Human review is required for this demo.</li><li>Missing vitals are visibly flagged.</li><li>Suggestions are not diagnoses.</li><li>Clinical thresholds require hospital approval.</li></ul></section></div>
       </section>
       <footer class="footer"><span>© <span id="currentYear"></span> TRIAGE AI</span><span>Built for safer, more explainable OPD workflows</span></footer>
     </main>
