@@ -20,6 +20,7 @@
     input{width:100%;height:44px;padding:0 12px;border:1px solid #dce4ee;border-radius:8px;font:inherit;font-size:14px}
     input:focus{outline:2px solid #9bb9e7;border-color:#78a5de}
     button{width:100%;height:44px;margin-top:22px;border:0;border-radius:8px;background:#3977d5;color:white;font:inherit;font-weight:600;cursor:pointer}
+    .demo-button{margin-top:8px;border:1px solid #dce4ee;background:#fff;color:#3977d5}
     button:disabled{opacity:.65;cursor:wait}
     .message{min-height:20px;margin:12px 0 0;color:#bd3d45;font-size:12px}
     .safety{margin:20px 0 0;padding-top:16px;border-top:1px solid #edf0f5;color:#7a899c;font-size:11px;line-height:1.55}
@@ -36,20 +37,43 @@
       <label for="password">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024" required />
       <button id="submitButton" type="submit" disabled>Continue</button>
+      <button id="demoButton" class="demo-button" type="button" disabled hidden>Continue to Demo</button>
       <p class="message" id="message" role="alert" aria-live="polite"></p>
     </form>
-    <p class="safety">Synthetic-data prototype only. Never enter real patient information or use triage suggestions for clinical decisions.</p>
+    <p class="safety">Synthetic-data prototype only. Passwordless evaluator access is read-only. Never enter real patient information or use triage suggestions for clinical decisions.</p>
   </main>
   <script>
     const form=document.getElementById("loginForm");
     const emailInput=document.getElementById("email");
     const passwordInput=document.getElementById("password");
     const button=document.getElementById("submitButton");
+    const demoButton=document.getElementById("demoButton");
     const message=document.getElementById("message");
     let csrfToken="";
     fetch("/api/auth/csrf",{credentials:"same-origin"})
-      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not start sign-in.");csrfToken=data.csrf_token;button.disabled=false;})
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not start sign-in.");csrfToken=data.csrf_token;button.disabled=false;demoButton.disabled=false;})
       .catch(error=>{message.textContent=error.message;});
+    fetch("/api/auth/demo-status",{credentials:"same-origin"})
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not check demo availability.");demoButton.hidden=!data.enabled;})
+      .catch(error=>console.error("Demo availability check failed:",error));
+    demoButton.addEventListener("click",async()=>{
+      if(!csrfToken)return;
+      demoButton.disabled=true;
+      message.textContent="";
+      try{
+        const response=await fetch("/api/auth/demo-login",{
+          method:"POST",
+          credentials:"same-origin",
+          headers:{"X-CSRF-Token":csrfToken}
+        });
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||"Demo sign-in failed.");
+        window.location.replace("/");
+      }catch(error){
+        message.textContent=error.message||"Demo sign-in failed.";
+        demoButton.disabled=false;
+      }
+    });
     form.addEventListener("submit",async event=>{
       event.preventDefault();
       if(!csrfToken)return;

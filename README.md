@@ -2,11 +2,12 @@
 
 TRIAGE AI is an authenticated synthetic-data prototype for patient intake and triage workflows. It includes a static frontend, a Flask API, and SQLite persistence.
 
-> **Safety notice:** This is not a clinical or production system. Use synthetic data only; never enter real patient information. Triage rules are illustrative and are not medical advice or a validated protocol. A short-lived ngrok demo still makes the sign-in page reachable from the internet; use a strong unique password and close the tunnel when finished.
+> **Safety notice:** This is not a clinical or production system. Use synthetic data only; never enter real patient information. Triage rules are illustrative and are not medical advice or a validated protocol. Passwordless evaluator access is read-only and uses a fresh, isolated synthetic database.
 
 ## Features
 
 - Email/password sign-in with admin, nurse, and read-only doctor roles
+- Optional passwordless, read-only evaluator access in demo mode
 - CSRF-protected writes, secure production cookies, and throttled sign-in failures
 - Patient intake form with optional JPEG/PNG profile photo and vital signs
 - Upload or change photos directly from patient avatars in the queue
@@ -16,6 +17,8 @@ TRIAGE AI is an authenticated synthetic-data prototype for patient intake and tr
 - Audit history export to CSV
 
 ## Run locally on Windows
+
+Copy `.env.example` to `.env` and keep `DEMO_MODE=false` for normal development. The existing sign-in flow and local database remain unchanged.
 
 ```powershell
 cd backend
@@ -40,9 +43,11 @@ Optional profile photos are limited to JPEG/PNG files up to 5 MB, validated and 
 
 ## Short-lived ngrok demonstration
 
-From the repository root, configure ngrok once:
+From the repository root, copy `.env.example` to `.env`, set `DEMO_MODE=true`, and configure ngrok once:
 
 ```powershell
+Copy-Item .env.example .env
+# Edit .env and set DEMO_MODE=true
 $env:NGROK_AUTHTOKEN = "<your-ngrok-authtoken>"
 .\scripts\start-ngrok.ps1 -SetupOnly
 ```
@@ -53,21 +58,7 @@ Then start the isolated synthetic-data demo and tunnel:
 .\scripts\start-ngrok.ps1
 ```
 
-The script creates `backend/triageai-tunnel-demo.db` and prompts once for a strong demo-admin password. Run it with synthetic data only and stop it with `Ctrl+C`.
-
-Only use a new, empty database for a tunnel. Production mode refuses the normal local database path and refuses an existing database unless it was first initialized as a synthetic demo database. Keep the following terminal open so the secret remains available:
-
-```powershell
-cd backend
-$env:APP_ENV = "production"
-$env:TRIAGE_SECRET_KEY = (python -c "import secrets; print(secrets.token_urlsafe(48))")
-$env:TRIAGE_DATABASE_PATH = (Join-Path (Get-Location) "triageai-tunnel-demo.db")
-$env:TRIAGE_TRUST_PROXY = "1"
-python -m flask --app app:create_app create-user --email demo-admin@example.test --role admin
-python -m flask --app app:create_app run --host 127.0.0.1 --port 5001
-```
-
-Create the account password in the hidden prompt. `TRIAGE_TRUST_PROXY=1` is for the single local ngrok proxy so login throttling can distinguish client IPs; do not set it when directly exposing Flask. In a separate terminal, start `ngrok http 5001`, then sign in through the HTTPS forwarding URL. Keep the database synthetic-only, do not share credentials, and stop ngrok and Flask after the demo. This Flask development server is not suitable for production hosting.
+The launcher generates an ephemeral secret and a fresh temporary database with synthetic sample cases, then removes that database when stopped. The `Continue to Demo` button signs in as a read-only evaluator; the standard password sign-in flow remains unchanged for configured accounts. It refuses to start unless `DEMO_MODE=true` and never reuses `triageai.db` or an existing demo database. Stop both services with `Ctrl+C`; do not enter real patient information. This Flask development server is not suitable for production hosting.
 
 ## Project layout
 

@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import click
+from dotenv import load_dotenv
 from flask import (
     Flask,
     Response,
@@ -36,10 +37,12 @@ else:
     from triage_engine import assess_patient
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 MAX_PHOTO_DIMENSION = 4096
 LOGIN_FAILURE_LIMIT = 5
 LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
+DEMO_EVALUATOR_EMAIL = "demo-evaluator@example.test"
 DUMMY_PASSWORD_HASH = generate_password_hash("invalid-login-timing-placeholder")
 MAX_TEXT_LENGTHS = {
     "patient_id": 50,
@@ -119,6 +122,108 @@ def request_object():
     if request.mimetype == "multipart/form-data":
         return request.form.to_dict()
     return json_object()
+
+
+def parse_bool_setting(name, default=False):
+    value = os.getenv(name)
+    if value is None:
+        return default
+    normalized = value.strip().lower()
+    if normalized in {"true", "1", "yes", "on"}:
+        return True
+    if normalized in {"false", "0", "no", "off"}:
+        return False
+    raise RuntimeError(f"{name} must be set to true or false.")
+
+
+def seed_demo_database(db):
+    db.execute(
+        """INSERT INTO users(email,password_hash,role,is_active,created_at)
+        VALUES (?,?, 'doctor',1,?)""",
+        (
+            DEMO_EVALUATOR_EMAIL,
+            generate_password_hash(secrets.token_urlsafe(48)),
+            now(),
+        ),
+    )
+    patients = (
+        {
+            "patient_id": "DEMO-001",
+            "name": "Synthetic Example A",
+            "age": 34,
+            "sex": "Not specified",
+            "symptoms": "Synthetic example of a mild headache",
+            "duration": "2 hours",
+            "history": "Synthetic evaluator scenario",
+            "bp": "120/80",
+            "hr": 82,
+            "spo2": 98,
+            "temp": 36.8,
+            "rr": 16,
+        },
+        {
+            "patient_id": "DEMO-002",
+            "name": "Synthetic Example B",
+            "age": 52,
+            "sex": "Not specified",
+            "symptoms": "Synthetic example of chest discomfort",
+            "duration": "30 minutes",
+            "history": "Synthetic evaluator scenario",
+            "bp": "118/76",
+            "hr": 88,
+            "spo2": 97,
+            "temp": 36.7,
+            "rr": 17,
+        },
+    )
+    for patient in patients:
+        assessment = assess_patient(patient)
+        timestamp = now()
+        db.execute(
+            """INSERT INTO patients
+            (id,name,age,sex,symptoms,duration,history,bp,hr,spo2,temp,rr,created_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                patient["patient_id"],
+                patient["name"],
+                patient["age"],
+                patient["sex"],
+                patient["symptoms"],
+                patient["duration"],
+                patient["history"],
+                patient["bp"],
+                patient["hr"],
+                patient["spo2"],
+                patient["temp"],
+                patient["rr"],
+                timestamp,
+            ),
+        )
+        db.execute(
+            """INSERT INTO assessments
+            (patient_id,priority,priority_label,reasons_json,missing_json,created_at)
+            VALUES (?,?,?,?,?,?)""",
+            (
+                patient["patient_id"],
+                assessment["priority"],
+                assessment["priority_label"],
+                assessment["reasons_json"],
+                assessment["missing_json"],
+                timestamp,
+            ),
+        )
+        db.execute(
+            """INSERT INTO audit_log
+            (patient_id,event,details,actor,created_at)
+            VALUES (?, 'Synthetic demo case created', ?, ?, ?)""",
+            (
+                patient["patient_id"],
+                "Synthetic evaluator sample",
+                DEMO_EVALUATOR_EMAIL,
+                timestamp,
+            ),
+        )
+    db.commit()
 
 
 def process_patient_photo(upload):
@@ -260,6 +365,7 @@ def create_app(test_config=None):
         secret_key = secrets.token_urlsafe(48)
     app.config.from_mapping(
         APP_ENV=app_env,
+        DEMO_MODE=parse_bool_setting("DEMO_MODE"),
         SECRET_KEY=secret_key,
         DATABASE_PATH=os.getenv(
             "TRIAGE_DATABASE_PATH", str(Path(__file__).with_name("triageai.db"))
@@ -284,6 +390,7 @@ def create_app(test_config=None):
         )
 
     production_mode = app.config["APP_ENV"] in {"production", "prod"}
+    demo_mode = app.config["DEMO_MODE"]
     if production_mode and not explicit_secret_key:
         raise RuntimeError("TRIAGE_SECRET_KEY must be configured outside development.")
     if production_mode and len(str(app.config["SECRET_KEY"])) < 32:
@@ -292,6 +399,10 @@ def create_app(test_config=None):
         raise RuntimeError(
             "Set TRIAGE_DATABASE_PATH to an isolated synthetic-data database before tunneling."
         )
+    if demo_mode and not production_mode:
+        raise RuntimeError("DEMO_MODE requires APP_ENV=production.")
+    if demo_mode and not explicit_database_path:
+        raise RuntimeError("DEMO_MODE requires an explicit isolated database path.")
     app.config["SESSION_COOKIE_SECURE"] = production_mode
     if app.config["TRUST_PROXY"]:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
@@ -324,6 +435,8 @@ def create_app(test_config=None):
             "/api/health",
             "/api/auth/csrf",
             "/api/auth/login",
+            "/api/auth/demo-status",
+            "/api/auth/demo-login",
         } or request.endpoint == "static":
             return None
 
@@ -396,6 +509,29 @@ def create_app(test_config=None):
             token = secrets.token_urlsafe(32)
             session["csrf_token"] = token
         return jsonify({"csrf_token": token})
+
+    @app.get("/api/auth/demo-status")
+    def demo_status():
+        return jsonify({"enabled": current_app.config["DEMO_MODE"]})
+
+    @app.post("/api/auth/demo-login")
+    def demo_login():
+        if not current_app.config["DEMO_MODE"]:
+            return error("Passwordless demo access is disabled.", 404)
+        if not valid_csrf_token():
+            return error("A valid CSRF token is required.", 400)
+        user = get_db().execute(
+            "SELECT id,email,role,is_active FROM users WHERE email=?",
+            (DEMO_EVALUATOR_EMAIL,),
+        ).fetchone()
+        if user is None or not user["is_active"] or user["role"] != "doctor":
+            current_app.logger.error("Demo evaluator account is unavailable.")
+            return error("Demo evaluator access is unavailable.", 503)
+        session.clear()
+        session.permanent = True
+        session["user_id"] = user["id"]
+        session["csrf_token"] = secrets.token_urlsafe(32)
+        return jsonify({"user": {"email": user["email"], "role": user["role"]}})
 
     @app.post("/api/auth/login")
     def login():
@@ -568,6 +704,10 @@ def create_app(test_config=None):
 
     database_path = Path(app.config["DATABASE_PATH"])
     database_was_initialized = database_path.exists() and database_path.stat().st_size > 0
+    if demo_mode and database_was_initialized:
+        raise RuntimeError(
+            "DEMO_MODE requires a fresh database so existing records cannot be exposed."
+        )
     if production_mode and database_was_initialized:
         with closing(sqlite3.connect(database_path)) as existing_db:
             metadata_table = existing_db.execute(
@@ -593,6 +733,8 @@ def create_app(test_config=None):
                 "INSERT OR IGNORE INTO app_metadata(key,value) VALUES ('deployment_mode','synthetic-demo')"
             )
             db.commit()
+        if demo_mode:
+            seed_demo_database(get_db())
 
     return app
 

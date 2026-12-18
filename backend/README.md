@@ -33,28 +33,17 @@ The browser UI and API are same-origin. Password hashes are stored in SQLite; no
 
 ### Short-lived ngrok demo
 
-From the repository root, one-time setup and launch are available through:
+Copy `.env.example` to `.env` in the repository root and set `DEMO_MODE=true` before launching. One-time ngrok setup and launch are available through:
 
 ```powershell
+Copy-Item .env.example .env
+# Edit .env and set DEMO_MODE=true
 $env:NGROK_AUTHTOKEN = "<your-ngrok-authtoken>"
 .\scripts\start-ngrok.ps1 -SetupOnly
 .\scripts\start-ngrok.ps1
 ```
 
-The launch script creates an isolated synthetic database and starts Flask on port 5001 before opening the ngrok tunnel. Use `Ctrl+C` to stop both.
-
-Never point a tunnel at the regular `triageai.db`; it may contain private records. From this `backend` folder, use a fresh database and a strong secret in the same PowerShell session:
-
-```powershell
-$env:APP_ENV = "production"
-$env:TRIAGE_SECRET_KEY = (python -c "import secrets; print(secrets.token_urlsafe(48))")
-$env:TRIAGE_DATABASE_PATH = (Join-Path (Get-Location) "triageai-tunnel-demo.db")
-$env:TRIAGE_TRUST_PROXY = "1"
-python -m flask --app app:create_app create-user --email demo-admin@example.test --role admin
-python -m flask --app app:create_app run --host 127.0.0.1 --port 5001
-```
-
-`TRIAGE_TRUST_PROXY=1` trusts one local reverse proxy (ngrok) to forward the client IP for sign-in throttling; do not enable it when directly exposing Flask. In another terminal, run `ngrok http 5001`. Use only synthetic data, do not share the sign-in credentials, and stop the tunnel when finished. This development server is for a short demonstration, not production deployment.
+The launcher creates a fresh temporary SQLite database containing synthetic examples, generates an ephemeral secret, and starts Flask on port 5001 before opening the ngrok tunnel. The login page's `Continue to Demo` option is passwordless and read-only; normal password authentication remains intact. Existing database paths, including `triageai.db`, are never reused. Use `Ctrl+C` to stop both services and remove the temporary database. This development server is for a short demonstration, not production deployment.
 
 Profile photos must be valid JPEG or PNG images, no larger than 5 MB or 4096 × 4096 pixels. They are decoded and re-encoded before being stored in SQLite; EXIF metadata is not retained. Upload synthetic images only.
 

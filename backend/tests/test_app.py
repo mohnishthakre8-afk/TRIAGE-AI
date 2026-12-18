@@ -23,6 +23,7 @@ class LocalDemoTests(unittest.TestCase):
                 "TESTING": True,
                 "SECRET_KEY": "test-secret-key-with-enough-entropy-123456",
                 "DATABASE_PATH": str(self.database_path),
+                "DEMO_MODE": False,
             }
         )
         self.client = self.app.test_client()
@@ -64,6 +65,15 @@ class LocalDemoTests(unittest.TestCase):
         login_page.close()
         self.assertEqual(anonymous.get("/api/patients").status_code, 401)
         self.assertEqual(anonymous.get("/api/health").status_code, 200)
+        self.assertFalse(anonymous.get("/api/auth/demo-status").get_json()["enabled"])
+        demo_token = anonymous.get("/api/auth/csrf").get_json()["csrf_token"]
+        self.assertEqual(
+            anonymous.post(
+                "/api/auth/demo-login",
+                headers={"X-CSRF-Token": demo_token},
+            ).status_code,
+            404,
+        )
 
         token = anonymous.get("/api/auth/csrf").get_json()["csrf_token"]
         bad_csrf = anonymous.post(
@@ -339,6 +349,7 @@ class LocalDemoTests(unittest.TestCase):
             {
                 "TESTING": True,
                 "DATABASE_PATH": str(legacy_path),
+                "DEMO_MODE": False,
             }
         )
         with migrated_app.app_context():
@@ -353,6 +364,7 @@ class LocalDemoTests(unittest.TestCase):
         config = {
             "TESTING": True,
             "APP_ENV": "production",
+            "DEMO_MODE": False,
             "SECRET_KEY": "p" * 48,
             "DATABASE_PATH": str(database_path),
         }
@@ -437,7 +449,123 @@ class LocalDemoTests(unittest.TestCase):
                     {
                         "TESTING": True,
                         "APP_ENV": "production",
+                        "DEMO_MODE": False,
                         "SECRET_KEY": "p" * 48,
+                    }
+                )
+
+
+class PasswordlessDemoModeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.database_path = Path(self.temp_dir.name) / "fresh-demo.db"
+        with patch.dict(
+            os.environ,
+            {
+                "APP_ENV": "development",
+                "DEMO_MODE": "false",
+                "TRIAGE_SECRET_KEY": "",
+                "TRIAGE_DATABASE_PATH": "",
+            },
+        ):
+            self.app = create_app(
+                {
+                    "TESTING": True,
+                    "APP_ENV": "production",
+                    "DEMO_MODE": True,
+                    "SECRET_KEY": "d" * 48,
+                    "DATABASE_PATH": str(self.database_path),
+                }
+            )
+        self.client = self.app.test_client()
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_passwordless_demo_sign_in_is_csrf_protected_and_read_only(self):
+        login_page = self.client.get("/login")
+        self.assertIn(b"Continue to Demo", login_page.data)
+        login_page.close()
+        self.assertTrue(self.client.get("/api/auth/demo-status").get_json()["enabled"])
+        self.assertEqual(self.client.post("/api/auth/demo-login").status_code, 400)
+
+        csrf = self.client.get("/api/auth/csrf").get_json()["csrf_token"]
+        response = self.client.post(
+            "/api/auth/demo-login",
+            headers={"X-CSRF-Token": csrf},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.get_json()["user"],
+            {"email": "demo-evaluator@example.test", "role": "doctor"},
+        )
+
+        patient_rows = self.client.get("/api/patients").get_json()["patients"]
+        self.assertEqual(len(patient_rows), 2)
+        self.assertTrue(all(row["name"].startswith("Synthetic ") for row in patient_rows))
+        token = self.client.get("/api/auth/csrf").get_json()["csrf_token"]
+        denied = self.client.post(
+            "/api/triage/assess",
+            json={
+                "patient_id": "DEMO-NEW",
+                "name": "Synthetic New Example",
+                "age": 30,
+                "symptoms": "Synthetic test scenario",
+            },
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(denied.status_code, 403)
+
+    def test_demo_mode_refuses_to_reuse_any_existing_database(self):
+        existing_path = Path(self.temp_dir.name) / "existing.db"
+        with closing(sqlite3.connect(existing_path)) as db:
+            db.execute("CREATE TABLE protected_records(value TEXT)")
+            db.execute("INSERT INTO protected_records(value) VALUES ('keep-private')")
+            db.commit()
+
+        with patch.dict(
+            os.environ,
+            {
+                "APP_ENV": "development",
+                "DEMO_MODE": "false",
+                "TRIAGE_SECRET_KEY": "",
+                "TRIAGE_DATABASE_PATH": "",
+            },
+        ):
+            with self.assertRaisesRegex(RuntimeError, "fresh database"):
+                create_app(
+                    {
+                        "TESTING": True,
+                        "APP_ENV": "production",
+                        "DEMO_MODE": True,
+                        "SECRET_KEY": "d" * 48,
+                        "DATABASE_PATH": str(existing_path),
+                    }
+                )
+        with closing(sqlite3.connect(existing_path)) as db:
+            value = db.execute("SELECT value FROM protected_records").fetchone()[0]
+        self.assertEqual(value, "keep-private")
+
+    def test_demo_mode_requires_production_environment(self):
+        with patch.dict(
+            os.environ,
+            {
+                "APP_ENV": "development",
+                "DEMO_MODE": "false",
+                "TRIAGE_SECRET_KEY": "",
+                "TRIAGE_DATABASE_PATH": "",
+            },
+        ):
+            with self.assertRaisesRegex(RuntimeError, "APP_ENV=production"):
+                create_app(
+                    {
+                        "TESTING": True,
+                        "APP_ENV": "development",
+                        "DEMO_MODE": True,
+                        "SECRET_KEY": "d" * 48,
+                        "DATABASE_PATH": str(
+                            Path(self.temp_dir.name) / "not-created.db"
+                        ),
                     }
                 )
 
