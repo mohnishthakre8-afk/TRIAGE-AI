@@ -2,12 +2,12 @@
 
 TRIAGE AI is an authenticated synthetic-data prototype for patient intake and triage workflows. It includes a static frontend, a Flask API, and SQLite persistence.
 
-> **Safety notice:** This is not a clinical or production system. Use synthetic data only; never enter real patient information. Triage rules are illustrative and are not medical advice or a validated protocol. Passwordless evaluator access is read-only and uses a fresh, isolated synthetic database.
+> **Safety notice:** This is not a clinical or production system. Use synthetic data only; never enter real patient information. Triage rules are illustrative and are not medical advice or a validated protocol. Passwordless evaluator access uses a fresh, isolated, disposable synthetic database.
 
 ## Features
 
 - Email/password sign-in with admin, nurse, and read-only doctor roles
-- Optional passwordless, read-only evaluator access in demo mode
+- Optional passwordless evaluator access to disposable synthetic demo data
 - CSRF-protected writes, secure production cookies, and throttled sign-in failures
 - Patient intake form with optional JPEG/PNG profile photo and vital signs
 - Upload or change photos directly from patient avatars in the queue
@@ -58,7 +58,7 @@ Then start the isolated synthetic-data demo and tunnel:
 .\scripts\start-ngrok.ps1
 ```
 
-The launcher generates an ephemeral secret and a fresh temporary database with synthetic sample cases, then removes that database when stopped. The `Continue to Demo` button signs in as a read-only evaluator; the standard password sign-in flow remains unchanged for configured accounts. It refuses to start unless `DEMO_MODE=true` and never reuses `triageai.db` or an existing demo database. Stop both services with `Ctrl+C`; do not enter real patient information. This Flask development server is not suitable for production hosting.
+The launcher generates an ephemeral secret and a fresh temporary database with synthetic sample cases, then removes that database when stopped. The `Continue to Demo` button opens the intake and photo workflow on that disposable synthetic data; the standard password sign-in flow remains unchanged for configured accounts. It refuses to start unless `DEMO_MODE=true` and never reuses `triageai.db` or an existing demo database. Stop both services with `Ctrl+C`; do not enter real patient information. This Flask development server is not suitable for production hosting.
 
 ## Project layout
 

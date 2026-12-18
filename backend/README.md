@@ -43,7 +43,7 @@ $env:NGROK_AUTHTOKEN = "<your-ngrok-authtoken>"
 .\scripts\start-ngrok.ps1
 ```
 
-The launcher creates a fresh temporary SQLite database containing synthetic examples, generates an ephemeral secret, and starts Flask on port 5001 before opening the ngrok tunnel. The login page's `Continue to Demo` option is passwordless and read-only; normal password authentication remains intact. Existing database paths, including `triageai.db`, are never reused. Use `Ctrl+C` to stop both services and remove the temporary database. This development server is for a short demonstration, not production deployment.
+The launcher creates a fresh temporary SQLite database containing synthetic examples and avatar illustrations, generates an ephemeral secret, and starts Flask on port 5001 before opening the ngrok tunnel. The login page's `Continue to Demo` option opens intake, registration, review, and photo workflows on that disposable database; normal password authentication remains intact. Existing database paths, including `triageai.db`, are never reused. Use `Ctrl+C` to stop both services and remove the temporary database. This development server is for a short demonstration, not production deployment.
 
 Profile photos must be valid JPEG or PNG images, no larger than 5 MB or 4096 × 4096 pixels. They are decoded and re-encoded before being stored in SQLite; EXIF metadata is not retained. Upload synthetic images only.
 

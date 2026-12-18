@@ -25,7 +25,7 @@ from flask import (
     session,
 )
 from flask_cors import CORS
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -139,12 +139,16 @@ def parse_bool_setting(name, default=False):
 def seed_demo_database(db):
     db.execute(
         """INSERT INTO users(email,password_hash,role,is_active,created_at)
-        VALUES (?,?, 'doctor',1,?)""",
+        VALUES (?,?,'nurse',1,?)""",
         (
             DEMO_EVALUATOR_EMAIL,
             generate_password_hash(secrets.token_urlsafe(48)),
             now(),
         ),
+    )
+    avatars = (
+        make_synthetic_avatar((190, 132, 104), (52, 43, 41), (52, 103, 148), (219, 232, 247)),
+        make_synthetic_avatar((125, 86, 66), (38, 34, 33), (133, 87, 118), (244, 224, 233)),
     )
     patients = (
         {
@@ -176,7 +180,7 @@ def seed_demo_database(db):
             "rr": 17,
         },
     )
-    for patient in patients:
+    for index, patient in enumerate(patients):
         assessment = assess_patient(patient)
         timestamp = now()
         db.execute(
@@ -198,6 +202,11 @@ def seed_demo_database(db):
                 patient["rr"],
                 timestamp,
             ),
+        )
+        db.execute(
+            """INSERT INTO patient_photos(patient_id,image_data,mime_type,updated_at)
+            VALUES (?,?,'image/png',?)""",
+            (patient["patient_id"], avatars[index], timestamp),
         )
         db.execute(
             """INSERT INTO assessments
@@ -224,6 +233,21 @@ def seed_demo_database(db):
             ),
         )
     db.commit()
+
+
+def make_synthetic_avatar(skin_color, hair_color, shirt_color, background_color):
+    with Image.new("RGB", (96, 96), background_color) as image:
+        draw = ImageDraw.Draw(image)
+        draw.ellipse((10, 58, 86, 120), fill=shirt_color)
+        draw.rectangle((39, 53, 57, 72), fill=skin_color)
+        draw.ellipse((19, 7, 77, 70), fill=hair_color)
+        draw.ellipse((27, 16, 69, 65), fill=skin_color)
+        draw.ellipse((39, 37, 43, 41), fill=(42, 42, 42))
+        draw.ellipse((53, 37, 57, 41), fill=(42, 42, 42))
+        draw.arc((41, 40, 55, 53), start=15, end=165, fill=(90, 45, 45), width=2)
+        output = BytesIO()
+        image.save(output, format="PNG")
+    return output.getvalue()
 
 
 def process_patient_photo(upload):
@@ -524,7 +548,7 @@ def create_app(test_config=None):
             "SELECT id,email,role,is_active FROM users WHERE email=?",
             (DEMO_EVALUATOR_EMAIL,),
         ).fetchone()
-        if user is None or not user["is_active"] or user["role"] != "doctor":
+        if user is None or not user["is_active"] or user["role"] != "nurse":
             current_app.logger.error("Demo evaluator account is unavailable.")
             return error("Demo evaluator access is unavailable.", 503)
         session.clear()

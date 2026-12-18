@@ -482,7 +482,7 @@ class PasswordlessDemoModeTests(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
-    def test_passwordless_demo_sign_in_is_csrf_protected_and_read_only(self):
+    def test_passwordless_demo_can_register_synthetic_patient_and_upload_photo(self):
         login_page = self.client.get("/login")
         self.assertIn(b"Continue to Demo", login_page.data)
         login_page.close()
@@ -497,24 +497,53 @@ class PasswordlessDemoModeTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.get_json()["user"],
-            {"email": "demo-evaluator@example.test", "role": "doctor"},
+            {"email": "demo-evaluator@example.test", "role": "nurse"},
         )
 
         patient_rows = self.client.get("/api/patients").get_json()["patients"]
         self.assertEqual(len(patient_rows), 2)
         self.assertTrue(all(row["name"].startswith("Synthetic ") for row in patient_rows))
+        self.assertTrue(all(row["has_photo"] for row in patient_rows))
+        seeded_photo = self.client.get("/api/patients/DEMO-001/photo")
+        self.assertEqual(seeded_photo.status_code, 200)
+        self.assertEqual(seeded_photo.mimetype, "image/png")
+        seeded_photo.close()
+
         token = self.client.get("/api/auth/csrf").get_json()["csrf_token"]
-        denied = self.client.post(
+        headers = {"X-CSRF-Token": token}
+        created = self.client.post(
             "/api/triage/assess",
             json={
-                "patient_id": "DEMO-NEW",
-                "name": "Synthetic New Example",
+                "patient_id": "DEMO-003",
+                "name": "Synthetic Example C",
                 "age": 30,
-                "symptoms": "Synthetic test scenario",
+                "symptoms": "Synthetic intake test scenario",
             },
-            headers={"X-CSRF-Token": token},
+            headers=headers,
         )
-        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(created.status_code, 201)
+
+        image_bytes = BytesIO()
+        image = Image.new("RGB", (4, 3), (40, 90, 150))
+        image.save(image_bytes, format="PNG")
+        image.close()
+        image_bytes.seek(0)
+        uploaded = self.client.post(
+            "/api/patients/DEMO-003/photo",
+            data={"photo": (image_bytes, "synthetic.png", "image/png")},
+            headers=headers,
+        )
+        self.assertEqual(uploaded.status_code, 200)
+        patient = next(
+            row
+            for row in self.client.get("/api/patients").get_json()["patients"]
+            if row["id"] == "DEMO-003"
+        )
+        self.assertTrue(patient["has_photo"])
+        self.assertEqual(
+            self.client.get("/api/patients/DEMO-003/photo").mimetype,
+            "image/png",
+        )
 
     def test_demo_mode_refuses_to_reuse_any_existing_database(self):
         existing_path = Path(self.temp_dir.name) / "existing.db"
