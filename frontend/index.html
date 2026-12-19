@@ -3,113 +3,281 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TRIAGE AI | OPD Command Center</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#102a3a" />
+  <meta name="description" content="TRIAGE AI synthetic-data triage operations dashboard." />
+  <title>TRIAGE AI | Care operations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="photo.css" />
 </head>
 <body>
+  <a class="skip-link" href="#mainContent">Skip to content</a>
   <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-mark"><span>✚</span></div>
-        <div><strong>TRIAGE <span>AI</span></strong><small>OPD COMMAND CENTER</small></div>
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <a class="brand" href="/" aria-label="TRIAGE AI workspace">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" /></svg>
+        </span>
+        <span class="brand-copy"><strong>TRIAGE<span>AI</span></strong><small>CARE OPERATIONS</small></span>
+      </a>
+
+      <div class="facility-card">
+        <span class="facility-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 21v-4h4v4" /></svg>
+        </span>
+        <span class="facility-copy"><strong>City General Hospital</strong><small>Emergency &amp; OPD</small></span>
+        <span class="facility-status" aria-label="Active facility"></span>
       </div>
-      <div class="facility"><div class="facility-icon">✚</div><div><b>City General Hospital</b><small>Emergency & OPD</small></div><span class="chevron">⌄</span></div>
-      <div class="nav-label">WORKSPACE</div>
-      <nav>
-        <button class="nav-item active" data-view="overview"><span>▦</span> Overview</button>
-        <button class="nav-item" data-view="intake" data-write-role><span>＋</span> Patient intake</button>
-        <button class="nav-item" data-view="queue"><span>☷</span> Triage queue <i id="navQueueCount">6</i></button>
-        <button class="nav-item" data-view="audit"><span>◷</span> Audit trail</button>
+
+      <p class="nav-label">WORKSPACE</p>
+      <nav class="primary-nav" aria-label="Workspace">
+        <button class="nav-item active" type="button" data-view="overview" aria-current="page">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="5" rx="2" /><rect x="13" y="10" width="8" height="11" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /></svg>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" type="button" data-view="intake" data-write-role>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+          <span>Patient intake</span>
+        </button>
+        <button class="nav-item" type="button" data-view="queue">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>
+          <span>Triage queue</span><span class="nav-count" id="navQueueCount">—</span>
+        </button>
+        <button class="nav-item" type="button" data-view="audit">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 8v4l3 2M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9Z" /></svg>
+          <span>Audit trail</span>
+        </button>
       </nav>
+
       <div class="sidebar-bottom">
-        <div class="safety-card"><div class="safety-icon">!</div><b>Authenticated demo</b><p>Use synthetic examples only. This prototype is not approved for clinical use or real patient information.</p></div>
-        <button class="nav-item" data-view="settings"><span>⚙</span> Settings</button>
-        <div class="profile"><div class="avatar" id="profileAvatar">U</div><div><b id="profileName">Loading account</b><small id="profileRole">Authenticated session</small></div></div>
+        <section class="safety-card" aria-label="Demo safety notice">
+          <span class="safety-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3 21 7v5c0 5-3.5 8-9 10-5.5-2-9-5-9-10V7l9-4Z" /><path d="M12 8v5M12 16h.01" /></svg>
+          </span>
+          <div><strong>Authenticated demo</strong><p>Synthetic cases only. Not approved for clinical use or real patient information.</p></div>
+        </section>
+        <button class="nav-item settings-link" type="button" data-view="settings">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z" /></svg>
+          <span>Settings</span>
+        </button>
+        <div class="profile-card">
+          <span class="profile-avatar" id="profileAvatar" aria-hidden="true">U</span>
+          <span class="profile-copy"><strong id="profileName">Loading account</strong><small id="profileRole">Authenticated session</small></span>
+          <span class="online-dot" title="Signed in"></span>
+        </div>
       </div>
     </aside>
 
-    <main class="main">
+    <div class="main" id="mainContent" aria-busy="true">
       <header class="topbar">
-        <button class="mobile-menu" id="mobileMenu">☰</button>
-        <div class="breadcrumb">Workspace <span>/</span> <b id="crumb">Overview</b></div>
-        <div class="top-actions"><div class="system-status"><span></span> Authenticated demo</div><button class="icon-btn" aria-label="Notifications">♧<em></em></button><div class="top-avatar" id="topAvatar">U</div><button type="button" class="btn btn-ghost" id="logoutButton">Sign out</button></div>
+        <button class="mobile-menu" id="mobileMenu" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
+        <div class="breadcrumb"><span>Workspace</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg><strong id="crumb">Overview</strong></div>
+        <div class="top-actions">
+          <span class="system-status"><i aria-hidden="true"></i> Demo environment</span>
+          <div class="notification-wrap">
+            <button class="icon-button" id="notificationButton" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notificationPanel">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
+              <span class="notification-dot" aria-hidden="true"></span>
+            </button>
+            <section class="notification-panel" id="notificationPanel" aria-labelledby="notificationTitle" hidden>
+              <div class="notification-heading"><div><h2 id="notificationTitle">Recent activity</h2><p>Updates from your audit trail</p></div><span class="live-pill"><i></i> LIVE</span></div>
+              <div class="notification-list" id="notificationContent"><p class="empty-note">Loading activity…</p></div>
+              <button class="notification-footer" id="notificationAuditButton" type="button">Open audit trail <span aria-hidden="true">→</span></button>
+            </section>
+          </div>
+          <span class="top-avatar" id="topAvatar" aria-hidden="true">U</span>
+          <button type="button" class="btn btn-ghost sign-out" id="logoutButton">Sign out</button>
+        </div>
       </header>
 
-      <section class="view active" id="view-overview">
-        <div class="page-heading"><div><div class="eyebrow" id="todayLabel"></div><h1>TRIAGE AI workspace <span>✦</span></h1><p>Authenticated synthetic-data demonstration.</p></div><button class="btn btn-primary" data-go="intake" data-write-role>＋ Register patient</button></div>
-        <div class="alert-banner"><div class="alert-symbol">!</div><div><b><span id="criticalCount">2</span> cases need immediate attention</b><p>Review critical flags and confirm the next clinical action.</p></div><button class="text-btn" data-go="queue">Review cases <span>→</span></button></div>
-        <div class="stat-grid">
-          <article class="stat-card"><div class="stat-top"><span>Patients in queue</span><span class="stat-icon blue">☷</span></div><strong id="statQueue">06</strong><div class="stat-foot"><span class="dot blue-dot"></span> Active OPD queue</div></article>
-          <article class="stat-card"><div class="stat-top"><span>Immediate review</span><span class="stat-icon red">!</span></div><strong id="statImmediate">02</strong><div class="stat-foot"><span class="trend red-text">Priority P1</span> Requires attention</div></article>
-          <article class="stat-card"><div class="stat-top"><span>Awaiting nurse review</span><span class="stat-icon amber">◷</span></div><strong id="statReview">03</strong><div class="stat-foot"><span class="dot amber-dot"></span> Pending confirmation</div></article>
-          <article class="stat-card"><div class="stat-top"><span>Recent audit entries</span><span class="stat-icon green">✓</span></div><strong id="statAudit">00</strong><div class="stat-foot">Latest actions stored in SQLite</div></article>
-        </div>
-        <div class="content-grid">
-          <section class="panel queue-panel"><div class="panel-heading"><div><h2>Priority queue</h2><p>Patients ordered by suggested review priority</p></div><button class="text-btn" data-go="queue">View all <span>→</span></button></div><div class="table-wrap"><table><thead><tr><th>PATIENT</th><th>SYMPTOMS</th><th>AI SUGGESTION</th><th>WAIT</th><th>STATUS</th></tr></thead><tbody id="overviewRows"></tbody></table></div></section>
-          <section class="panel activity-panel"><div class="panel-heading"><div><h2>Recent activity</h2><p>Latest system and nurse actions</p></div><span class="live-pill"><i></i> LIVE</span></div><div class="activity-list" id="activityList"></div></section>
-        </div>
-        <div class="disclaimer"><span>ⓘ</span><div><b>Prototype decision-support demo</b><p>Use synthetic data only. Priority suggestions use illustrative rules; they are not a diagnosis or a substitute for approved clinical protocols or professional judgment.</p></div></div>
-      </section>
-
-      <section class="view" id="view-intake" data-write-role>
-        <div class="page-heading"><div><div class="eyebrow">PATIENT WORKFLOW</div><h1>Patient intake</h1><p>Capture structured information for a nurse-reviewed triage assessment.</p></div><button class="btn btn-ghost" data-go="queue">View queue →</button></div>
-        <div class="form-layout">
-          <form class="panel intake-form" id="patientForm">
-            <div class="panel-heading"><div><h2>Patient information</h2><p>Fields marked with * are required for this demo.</p></div><span class="step-tag">STEP 01 / 02</span></div>
-            <div class="form-section"><h3>Basic details</h3><div class="field-grid">
-              <label>Patient ID *<input id="patientId" required placeholder="e.g. PT007" /></label>
-              <label>Full name *<input id="patientName" required placeholder="Patient name" /></label>
-              <label>Age *<input id="age" required type="number" min="0" max="120" placeholder="Age in years" /></label>
-              <label>Sex<select id="sex"><option value="Not specified">Prefer not to say</option><option>Female</option><option>Male</option><option>Other</option></select></label>
-              <label class="full photo-field">Profile photo (optional)<input id="patientPhoto" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" aria-describedby="photoHelp" /><small id="photoHelp">JPEG or PNG, up to 5 MB. Synthetic photos only.</small></label>
-              <div class="full photo-preview-wrap" id="photoPreviewWrap" hidden><img class="photo-preview" id="photoPreview" alt="Selected patient profile photo preview" /><span>Photo preview</span></div>
-            </div></div>
-            <div class="form-section"><h3>Symptoms & history</h3><div class="field-grid">
-              <label class="full">Primary symptoms *<textarea id="symptoms" required rows="3" placeholder="Describe the symptoms reported by the patient..."></textarea></label>
-              <label>Duration<input id="duration" placeholder="e.g. 30 minutes" /></label>
-              <label>Medical history<input id="history" placeholder="e.g. Asthma, diabetes, none" /></label>
-            </div></div>
-            <div class="form-section"><div class="section-title-row"><div><h3>Available vital signs</h3><p>Leave unknown values blank. Missing data is never treated as normal.</p></div><span class="optional-tag">OPTIONAL</span></div>
-              <div class="field-grid three">
-                <label>Blood pressure<input id="bp" placeholder="e.g. 120/80" /></label>
-                <label>Heart rate (BPM)<input id="hr" type="number" min="0" max="300" placeholder="e.g. 82" /></label>
-                <label>SpO₂ (%)<input id="spo2" type="number" min="0" max="100" placeholder="e.g. 98" /></label>
-                <label>Temperature (°C)<input id="temp" type="number" min="25" max="45" step=".1" placeholder="e.g. 37.0" /></label>
-                <label>Respiratory rate<input id="rr" type="number" min="0" max="100" placeholder="Breaths/min" /></label>
-              </div>
+      <main class="main-content">
+        <section class="view active" id="view-overview" aria-labelledby="overviewTitle">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-mark"></span> CARE OPERATIONS <span class="eyebrow-divider">/</span> <span id="todayLabel"></span></p>
+              <h1 id="overviewTitle">Care overview</h1>
+              <p class="page-subtitle">A live view of patients, triage priorities, and review activity.</p>
             </div>
-            <div class="form-actions"><button type="reset" class="btn btn-ghost">Clear form</button><button type="submit" class="btn btn-primary">Run triage assessment <span>→</span></button></div>
-          </form>
-          <aside class="panel guidance"><div class="guidance-icon">✦</div><h3>Before you begin</h3><p>Use this intake form with synthetic test cases only. In real clinical settings, follow hospital-approved triage protocols.</p><div class="guidance-line"></div><b>What happens next?</b><ol><li><span>1</span> Validate entered information</li><li><span>2</span> Check illustrative red-flag rules</li><li><span>3</span> Generate an explainable suggestion</li><li><span>4</span> Send to nurse review</li></ol><div class="mini-note">A nurse must confirm, override or abstain from every suggestion.</div></aside>
-        </div>
-      </section>
+            <button class="btn btn-primary" type="button" data-go="intake" data-write-role>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+              Register patient
+            </button>
+          </div>
 
-      <section class="view" id="view-queue">
-        <div class="page-heading"><div><div class="eyebrow">PATIENT WORKFLOW</div><h1>Triage queue</h1><p>Review suggested priorities and manage nurse confirmations.</p></div><button class="btn btn-primary" data-go="intake" data-write-role>＋ Register patient</button></div>
-        <div class="queue-toolbar"><div class="searchbox">⌕ <input id="queueSearch" placeholder="Search patient ID, name or symptom..." /></div><select id="priorityFilter"><option value="all">All priorities</option><option value="P1">P1 · Immediate</option><option value="P2">P2 · Very urgent</option><option value="P3">P3 · Urgent</option><option value="P4">P4 · Less urgent</option><option value="P5">P5 · Routine</option></select><select id="statusFilter"><option value="all">All statuses</option><option value="Pending review">Pending review</option><option value="Confirmed">Confirmed</option><option value="Overridden">Overridden</option><option value="Abstained">Abstained</option></select></div>
-        <section class="panel"><div class="panel-heading"><div><h2>All patients <span class="count-chip" id="queueTotal">6</span></h2><p>Sorted by suggested priority</p></div><span class="updated-label">Updated just now</span></div><div class="table-wrap"><table class="wide-table"><thead><tr><th>PATIENT</th><th>SYMPTOMS</th><th>VITALS</th><th>SUGGESTED PRIORITY</th><th>REVIEW STATUS</th><th>ACTION</th></tr></thead><tbody id="queueRows"></tbody></table></div></section>
-      </section>
+          <section class="alert-banner" id="criticalBanner" aria-live="polite">
+            <span class="alert-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 8v5M12 16h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13a2 2 0 0 0-3.4-.1Z" /></svg>
+            </span>
+            <div class="alert-copy"><strong><span id="criticalCount">—</span> cases need immediate review</strong><span>Review current priority flags and confirm next steps.</span></div>
+            <button class="text-button" type="button" data-go="queue">Review queue <span aria-hidden="true">→</span></button>
+          </section>
 
-      <section class="view" id="view-audit">
-        <div class="page-heading"><div><div class="eyebrow">TRANSPARENCY & ACCOUNTABILITY</div><h1>Audit trail</h1><p>A timestamped record of recommendations and nurse decisions.</p></div><button class="btn btn-ghost" id="exportAudit">↓ Export CSV</button></div>
-        <section class="panel"><div class="panel-heading"><div><h2>Decision history</h2><p>Prototype activity log · persisted in SQLite</p></div><span class="live-pill"><i></i> RECORDING</span></div><div class="table-wrap"><table><thead><tr><th>TIME</th><th>PATIENT</th><th>EVENT</th><th>DETAILS</th><th>ACTOR</th></tr></thead><tbody id="auditRows"></tbody></table></div></section>
-      </section>
+          <section class="stat-grid" aria-label="Current patient statistics">
+            <article class="stat-card stat-card-primary">
+              <div class="stat-card-top"><span class="stat-icon teal-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" /></svg></span><span class="stat-label">Patients in queue</span><span class="stat-trend">LIVE</span></div>
+              <strong id="statQueue">—</strong><span class="stat-caption">Active patient records</span>
+            </article>
+            <article class="stat-card">
+              <div class="stat-card-top"><span class="stat-icon coral-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13a2 2 0 0 0-3.4-.1Z" /></svg></span><span class="stat-label">Immediate review</span></div>
+              <strong id="statImmediate">—</strong><span class="stat-caption">Current P1 suggestions</span>
+            </article>
+            <article class="stat-card">
+              <div class="stat-card-top"><span class="stat-icon amber-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span><span class="stat-label">Awaiting review</span></div>
+              <strong id="statReview">—</strong><span class="stat-caption">Needs a nurse decision</span>
+            </article>
+            <article class="stat-card">
+              <div class="stat-card-top"><span class="stat-icon blue-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" /></svg></span><span class="stat-label">Audit events</span></div>
+              <strong id="statAudit">—</strong><span class="stat-caption">Recent recorded actions</span>
+            </article>
+          </section>
 
-      <section class="view" id="view-settings">
-        <div class="page-heading"><div><div class="eyebrow">CONFIGURATION</div><h1>Settings</h1><p>Prototype environment and safety information.</p></div></div>
-        <div class="settings-grid"><section class="panel setting-card"><div class="settings-icon">⚙</div><h2>Authenticated demo</h2><p>Sign-in and role checks protect access. Use an isolated synthetic-data database; never enter real patient information or use this prototype for clinical decisions.</p><div class="setting-row"><span>Decision engine</span><b>Illustrative rules</b></div><div class="setting-row"><span>Access</span><b>Role-based sign-in</b></div><div class="setting-row"><span>Database</span><b>SQLite</b></div></section><section class="panel setting-card"><div class="settings-icon green-bg">✓</div><h2>Safety guardrails</h2><ul class="guard-list"><li>Human review is required for this demo.</li><li>Missing vitals are visibly flagged.</li><li>Suggestions are not diagnoses.</li><li>Clinical thresholds require hospital approval.</li></ul></section></div>
-      </section>
-      <footer class="footer"><span>© <span id="currentYear"></span> TRIAGE AI</span><span>Built for safer, more explainable OPD workflows</span></footer>
-    </main>
+          <section class="analytics-grid" aria-label="Triage analytics">
+            <article class="panel analytics-panel">
+              <div class="panel-heading analytics-heading">
+                <div><p class="panel-kicker">PATIENT FLOW</p><h2>Assessment activity</h2><p>Cases assessed in the selected period</p></div>
+                <div class="range-switch" role="group" aria-label="Assessment chart range">
+                  <button type="button" class="range-button active" data-chart-range="7" aria-pressed="true">7 days</button>
+                  <button type="button" class="range-button" data-chart-range="30" aria-pressed="false">30 days</button>
+                </div>
+              </div>
+              <div class="chart-summary"><strong id="chartTotal">—</strong><span id="chartRangeLabel">assessments in the last 7 days</span></div>
+              <div class="trend-chart-wrap" id="trendChart" aria-live="polite">
+                <p class="chart-loading">Loading assessment activity…</p>
+              </div>
+              <p class="chart-footnote">Based on saved assessment timestamps. Empty dates represent no recorded cases.</p>
+            </article>
+            <article class="panel priority-panel">
+              <div class="panel-heading"><div><p class="panel-kicker">CURRENT QUEUE</p><h2>Priority distribution</h2><p>Saved AI suggestions by priority</p></div></div>
+              <div class="priority-total"><strong id="priorityTotal">—</strong><span>active cases</span></div>
+              <div class="priority-stack" id="priorityStack" role="img" aria-label="Priority distribution loading"></div>
+              <div class="priority-legend" id="priorityLegend"><p class="chart-loading">Loading priorities…</p></div>
+              <p class="chart-footnote">Select a priority to filter the queue.</p>
+            </article>
+          </section>
+
+          <section class="content-grid">
+            <article class="panel queue-panel">
+              <div class="panel-heading">
+                <div><p class="panel-kicker">LIVE PATIENTS</p><h2>Priority queue</h2><p>Review suggested priorities and case status</p></div>
+                <button class="text-button" type="button" data-go="queue">View all <span aria-hidden="true">→</span></button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th scope="col">Patient</th><th scope="col">Symptoms</th><th scope="col">AI suggestion</th><th scope="col">Status</th></tr></thead>
+                  <tbody id="overviewRows"><tr><td class="loading-row" colspan="4">Loading patient queue…</td></tr></tbody>
+                </table>
+              </div>
+            </article>
+            <article class="panel activity-panel">
+              <div class="panel-heading">
+                <div><p class="panel-kicker">AUDIT LOG</p><h2>Recent activity</h2><p>Latest saved system and review actions</p></div>
+                <span class="live-pill"><i></i> LIVE</span>
+              </div>
+              <div class="activity-list" id="activityList"><p class="loading-row">Loading activity…</p></div>
+            </article>
+          </section>
+          <aside class="clinical-note"><span class="note-icon" aria-hidden="true">i</span><p><strong>Prototype decision support</strong><span>Use synthetic cases only. Suggestions are illustrative and are not a diagnosis or a substitute for approved clinical protocols or professional judgment.</span></p></aside>
+        </section>
+
+        <section class="view" id="view-intake" data-write-role aria-labelledby="intakeTitle">
+          <div class="page-heading">
+            <div><p class="eyebrow"><span class="eyebrow-mark"></span> PATIENT WORKFLOW</p><h1 id="intakeTitle">Patient intake</h1><p class="page-subtitle">Capture structured information for a nurse-reviewed assessment.</p></div>
+            <button class="btn btn-secondary" type="button" data-go="queue">View queue <span aria-hidden="true">→</span></button>
+          </div>
+          <div class="form-layout">
+            <form class="panel intake-form" id="patientForm">
+              <div class="panel-heading form-heading"><div><p class="panel-kicker">NEW CASE</p><h2>Patient information</h2><p>Fields marked with * are required.</p></div><span class="step-tag">INTAKE <i>01</i></span></div>
+              <div class="form-section"><h3>Basic details</h3><div class="field-grid">
+                <label for="patientId">Patient ID <span class="required-mark">*</span><input id="patientId" name="patient_id" required maxlength="50" autocomplete="off" placeholder="e.g. PT007" /></label>
+                <label for="patientName">Full name <span class="required-mark">*</span><input id="patientName" name="name" required maxlength="200" autocomplete="off" placeholder="Synthetic patient name" /></label>
+                <label for="age">Age <span class="required-mark">*</span><input id="age" name="age" required type="number" min="0" max="120" placeholder="Age in years" /></label>
+                <label for="sex">Sex<select id="sex" name="sex"><option value="Not specified">Prefer not to say</option><option>Female</option><option>Male</option><option>Other</option></select></label>
+                <label class="full photo-field" for="patientPhoto">Profile photo <span class="optional-mark">OPTIONAL</span><input id="patientPhoto" name="photo" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" aria-describedby="photoHelp" /><small id="photoHelp">JPEG or PNG, up to 5 MB. Synthetic photos only.</small></label>
+                <div class="full photo-preview-wrap" id="photoPreviewWrap" hidden><img class="photo-preview" id="photoPreview" alt="Selected synthetic profile photo preview" /><span>Photo preview</span></div>
+              </div></div>
+              <div class="form-section"><h3>Symptoms &amp; history</h3><div class="field-grid">
+                <label class="full" for="symptoms">Primary symptoms <span class="required-mark">*</span><textarea id="symptoms" name="symptoms" required maxlength="5000" rows="3" placeholder="Describe the synthetic scenario..."></textarea></label>
+                <label for="duration">Duration<input id="duration" name="duration" maxlength="100" placeholder="e.g. 30 minutes" /></label>
+                <label for="history">Medical history<input id="history" name="history" maxlength="5000" placeholder="Synthetic history or none supplied" /></label>
+              </div></div>
+              <div class="form-section">
+                <div class="section-title-row"><div><h3>Available vital signs</h3><p>Leave unknown values blank. Missing data is never assumed normal.</p></div><span class="optional-tag">OPTIONAL</span></div>
+                <div class="field-grid three">
+                  <label for="bp">Blood pressure<input id="bp" name="bp" maxlength="20" placeholder="e.g. 120/80" /></label>
+                  <label for="hr">Heart rate <span class="field-unit">BPM</span><input id="hr" name="hr" type="number" min="0" max="300" placeholder="e.g. 82" /></label>
+                  <label for="spo2">SpO₂ <span class="field-unit">%</span><input id="spo2" name="spo2" type="number" min="0" max="100" placeholder="e.g. 98" /></label>
+                  <label for="temp">Temperature <span class="field-unit">°C</span><input id="temp" name="temp" type="number" min="25" max="45" step=".1" placeholder="e.g. 37.0" /></label>
+                  <label for="rr">Respiratory rate<input id="rr" name="rr" type="number" min="0" max="100" placeholder="Breaths/min" /></label>
+                </div>
+              </div>
+              <div class="form-actions"><button type="reset" class="btn btn-secondary">Clear form</button><button type="submit" class="btn btn-primary">Run assessment <span aria-hidden="true">→</span></button></div>
+            </form>
+            <aside class="panel guidance">
+              <span class="guidance-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" /><path d="m19 14 1.2 3.1L23 18l-2.8 1-1.2 3-1.1-3-2.9-1 2.9-.9L19 14Z" /></svg></span>
+              <p class="panel-kicker">GUIDED WORKFLOW</p><h2>Before you begin</h2>
+              <p>Use this intake form with synthetic test cases only. For real care, follow hospital-approved triage protocols.</p>
+              <div class="guidance-divider"></div><h3>What happens next?</h3>
+              <ol class="workflow-steps"><li><span>1</span> Validate entered information</li><li><span>2</span> Check illustrative rules</li><li><span>3</span> Generate an explainable suggestion</li><li><span>4</span> Send for nurse review</li></ol>
+              <p class="mini-note">A qualified clinician must review every suggestion. This tool is not for clinical use.</p>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view" id="view-queue" aria-labelledby="queueTitle">
+          <div class="page-heading">
+            <div><p class="eyebrow"><span class="eyebrow-mark"></span> PATIENT WORKFLOW</p><h1 id="queueTitle">Triage queue</h1><p class="page-subtitle">Review current cases, saved priorities, and nurse decisions.</p></div>
+            <button class="btn btn-primary" type="button" data-go="intake" data-write-role><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> Register patient</button>
+          </div>
+          <div class="queue-toolbar">
+            <label class="searchbox" for="queueSearch"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><input id="queueSearch" type="search" placeholder="Search patient, ID, or symptom" autocomplete="off" /></label>
+            <label class="filter-label" for="priorityFilter"><span>Priority</span><select id="priorityFilter"><option value="all">All priorities</option><option value="P1">P1 · Immediate</option><option value="P2">P2 · Very urgent</option><option value="P3">P3 · Urgent</option><option value="P4">P4 · Less urgent</option><option value="P5">P5 · Routine</option></select></label>
+            <label class="filter-label" for="statusFilter"><span>Status</span><select id="statusFilter"><option value="all">All statuses</option><option value="Pending review">Pending review</option><option value="Confirmed">Confirmed</option><option value="Overridden">Overridden</option><option value="Abstained">Abstained</option></select></label>
+          </div>
+          <section class="panel queue-table-panel">
+            <div class="panel-heading"><div><p class="panel-kicker">CURRENT CASES</p><h2>All patients <span class="count-chip" id="queueTotal">—</span></h2></div><span class="updated-label" id="queueUpdated">From saved records</span></div>
+            <div class="table-wrap"><table class="wide-table"><thead><tr><th scope="col">Patient</th><th scope="col">Symptoms</th><th scope="col">Vitals</th><th scope="col">AI suggestion</th><th scope="col">Review status</th><th scope="col">Action</th></tr></thead><tbody id="queueRows"><tr><td class="loading-row" colspan="6">Loading patient queue…</td></tr></tbody></table></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-audit" aria-labelledby="auditTitle">
+          <div class="page-heading">
+            <div><p class="eyebrow"><span class="eyebrow-mark"></span> TRANSPARENCY &amp; ACCOUNTABILITY</p><h1 id="auditTitle">Audit trail</h1><p class="page-subtitle">A timestamped record of suggestions and review decisions.</p></div>
+            <button class="btn btn-secondary" id="exportAudit" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" /></svg> Export CSV</button>
+          </div>
+          <section class="panel">
+            <div class="panel-heading"><div><p class="panel-kicker">RECORDED ACTIVITY</p><h2>Decision history</h2><p>Saved audit events from this database</p></div><span class="live-pill"><i></i> RECORDING</span></div>
+            <div class="table-wrap"><table class="wide-table"><thead><tr><th scope="col">Time</th><th scope="col">Patient</th><th scope="col">Event</th><th scope="col">Details</th><th scope="col">Actor</th></tr></thead><tbody id="auditRows"><tr><td class="loading-row" colspan="5">Loading audit history…</td></tr></tbody></table></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-settings" aria-labelledby="settingsTitle">
+          <div class="page-heading"><div><p class="eyebrow"><span class="eyebrow-mark"></span> CONFIGURATION</p><h1 id="settingsTitle">Settings &amp; safety</h1><p class="page-subtitle">Environment details and important usage limits.</p></div></div>
+          <div class="settings-grid">
+            <section class="panel setting-card"><span class="settings-icon teal-icon" aria-hidden="true">✓</span><p class="panel-kicker">ENVIRONMENT</p><h2>Authenticated demo</h2><p>Sign-in and role checks protect access. Demo mode uses an isolated, temporary synthetic-data database.</p><div class="setting-row"><span>Decision engine</span><strong>Illustrative rules</strong></div><div class="setting-row"><span>Access</span><strong>Role-based sign-in</strong></div><div class="setting-row"><span>Storage</span><strong>SQLite</strong></div></section>
+            <section class="panel setting-card"><span class="settings-icon amber-icon" aria-hidden="true">!</span><p class="panel-kicker">SAFETY GUARDRAILS</p><h2>For demonstration only</h2><ul class="guard-list"><li>Enter synthetic test data only.</li><li>Human review is required for every suggestion.</li><li>Missing values are never assumed normal.</li><li>Suggestions are not diagnoses or treatment advice.</li><li>Clinical thresholds require hospital validation.</li></ul></section>
+          </div>
+        </section>
+      </main>
+      <footer class="footer"><span>© <span id="currentYear"></span> TRIAGE AI</span><span>Illustrative workflow · Synthetic data only</span></footer>
+    </div>
   </div>
 
-  <div class="modal-backdrop" id="assessmentModal" aria-hidden="true"><div class="modal"><button class="modal-close" id="closeModal">×</button><div class="modal-kicker">TRIAGE ASSESSMENT COMPLETE</div><div id="assessmentContent"></div></div></div>
-  <div class="toast" id="toast"></div>
-  <input id="patientPhotoUpdate" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" hidden />
+  <div class="modal-backdrop" id="assessmentModal" aria-hidden="true">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalHeading">
+      <button class="modal-close" id="closeModal" type="button" aria-label="Close dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12" /></svg>
+      </button>
+      <h2 class="sr-only" id="modalHeading">Patient and triage details</h2>
+      <div class="modal-kicker" id="modalKicker">TRIAGE ASSESSMENT</div>
+      <div id="assessmentContent"></div>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <input id="patientPhotoUpdate" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" aria-label="Upload or change patient photo" hidden />
   <script src="app.js"></script>
 </body>
 </html>
