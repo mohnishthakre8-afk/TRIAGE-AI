@@ -4,7 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="same-origin" />
+  <meta name="theme-color" content="#070b15" />
   <title>Sign in | TRIAGE AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root{font-family:"Segoe UI",Arial,sans-serif;color:#21324a;background:#f3f6fa}
     *{box-sizing:border-box}
@@ -24,6 +28,40 @@
     button:disabled{opacity:.65;cursor:wait}
     .message{min-height:20px;margin:12px 0 0;color:#bd3d45;font-size:12px}
     .safety{margin:20px 0 0;padding-top:16px;border-top:1px solid #edf0f5;color:#7a899c;font-size:11px;line-height:1.55}
+
+    :root{color-scheme:dark;font-family:"Space Grotesk","DM Sans","Segoe UI",sans-serif;color:#e8f3ff;background:#070b15}
+    html{overflow-x:clip}
+    body{position:relative;overflow-x:hidden;background:radial-gradient(ellipse at 50% 44%,#101e38 0%,#091222 47%,#060a13 100%);color:#e8f3ff}
+    body::before{position:fixed;inset:0;z-index:0;background-image:radial-gradient(circle,rgb(89 199 255 / 30%) 1px,transparent 1.7px),linear-gradient(132deg,transparent 49.75%,rgb(78 137 231 / 11%) 49.95%,transparent 50.2%),linear-gradient(37deg,transparent 49.75%,rgb(63 199 226 / 9%) 49.95%,transparent 50.2%);background-size:38px 38px,320px 260px,370px 300px;content:"";opacity:.42;pointer-events:none;animation:login-network-pulse 11s ease-in-out infinite}
+    body::after{position:fixed;top:50%;left:50%;z-index:0;width:min(78vw,720px);aspect-ratio:1;border:1px solid rgb(73 174 255 / 12%);border-radius:50%;background:radial-gradient(circle at center,transparent 44%,rgb(21 42 79 / 8%) 44.2%,transparent 44.7%),radial-gradient(circle at center,transparent 67%,rgb(126 93 237 / 10%) 67.2%,transparent 67.8%);box-shadow:0 0 0 35px rgb(60 131 218 / 2%),0 0 0 80px rgb(102 82 206 / 2%);content:"";pointer-events:none;transform:translate(-50%,-50%);animation:login-orbit 90s linear infinite}
+    @keyframes login-network-pulse{50%{opacity:.66}}
+    @keyframes login-orbit{to{rotate:360deg}}
+    main{position:relative;z-index:1;isolation:isolate;overflow:hidden;width:min(100%,440px);padding:38px;border:1px solid rgb(116 174 234 / 24%);border-radius:22px;background:linear-gradient(145deg,rgb(17 30 52 / 93%),rgb(9 17 31 / 95%));box-shadow:0 32px 100px rgb(0 0 0 / 54%),0 0 60px rgb(38 122 210 / 11%),inset 0 1px rgb(255 255 255 / 6%);backdrop-filter:blur(24px) saturate(135%)}
+    main::before{position:absolute;top:-150px;right:-145px;z-index:-1;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgb(28 187 230 / 19%),rgb(93 93 219 / 9%) 40%,transparent 70%);content:"";pointer-events:none}
+    main>*{position:relative;z-index:1}
+    .brand{gap:14px;margin-bottom:32px}
+    .mark{position:relative;width:48px;height:48px;border:1px solid rgb(99 227 245 / 40%);border-radius:15px;background:linear-gradient(145deg,#11cde3,#276ed1 62%,#7b62df);box-shadow:0 0 25px rgb(30 198 229 / 28%),inset 0 1px rgb(255 255 255 / 30%);color:#fff;font-size:26px;animation:core-breathe 3.8s ease-in-out infinite}
+    .mark::after{position:absolute;inset:-5px;border:1px solid rgb(93 218 247 / 19%);border-radius:18px;content:""}
+    @keyframes core-breathe{50%{box-shadow:0 0 34px rgb(30 198 229 / 43%),inset 0 1px rgb(255 255 255 / 34%)}}
+    .brand strong{color:#f3f8ff;font-family:"Space Grotesk",sans-serif;font-size:19px;letter-spacing:.08em}
+    .brand small{color:#84a2c2;font-size:9px;letter-spacing:.2em}
+    h1{margin-bottom:9px;color:#f0f7ff;font-family:"Space Grotesk",sans-serif;font-size:29px;letter-spacing:-.04em}
+    .intro{margin-bottom:25px;color:#9eb2cb;font-size:13px}
+    label{margin:16px 0 8px;color:#b8cbe0;font-size:11px;letter-spacing:.02em}
+    input{height:46px;border:1px solid rgb(116 162 215 / 22%);border-radius:10px;background:rgb(6 14 26 / 83%);color:#ecf5ff;font-size:13px;transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}
+    input::placeholder{color:#7186a0}
+    input:focus{outline:0;border-color:rgb(50 213 237 / 65%);background:#0b192c;box-shadow:0 0 0 3px rgb(23 189 220 / 13%),0 0 18px rgb(30 189 224 / 8%)}
+    button{height:46px;margin-top:22px;border:1px solid rgb(85 216 242 / 37%);border-radius:10px;background:linear-gradient(110deg,#09abc9,#226ad0 60%,#6257d2);box-shadow:0 8px 22px rgb(11 145 206 / 21%),inset 0 1px rgb(255 255 255 / 21%);color:#f5fdff;font-family:"Space Grotesk",sans-serif;font-size:13px;font-weight:700;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+    button:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 12px 30px rgb(21 170 220 / 33%),inset 0 1px rgb(255 255 255 / 26%);filter:brightness(1.08)}
+    button:active:not(:disabled){transform:translateY(0)}
+    button:focus-visible{outline:3px solid rgb(48 219 242 / 57%);outline-offset:3px}
+    button:disabled{opacity:.55}
+    .demo-button{margin-top:10px;border:1px solid rgb(122 159 213 / 24%);background:rgb(16 31 52 / 78%);box-shadow:inset 0 1px rgb(255 255 255 / 4%);color:#b6c8df}
+    .demo-button:hover:not(:disabled){border-color:rgb(63 211 235 / 48%);background:rgb(19 53 73 / 82%);color:#eaffff}
+    .message{color:#ff879d;font-size:11px}
+    .safety{border-top-color:rgb(118 164 215 / 16%);color:#8ea4bd;font-size:10px;line-height:1.65}
+    @media(max-width:520px){body{padding:18px}main{padding:29px 24px;border-radius:18px}.brand{margin-bottom:27px}h1{font-size:26px}}
+    @media(prefers-reduced-motion:reduce){body::before,body::after,.mark{animation:none!important}}
   </style>
 </head>
 <body>

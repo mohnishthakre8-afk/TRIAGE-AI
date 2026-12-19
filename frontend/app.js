@@ -648,11 +648,6 @@ function openPatientProfile(patientId) {
     ["Age", `${patient.age} years`],
     ["Sex", patient.sex || "Not specified"],
     ["Duration", patient.duration || "Not recorded"],
-    ["Blood pressure", patient.bp || "Not recorded"],
-    ["Heart rate", patient.hr ? `${patient.hr} BPM` : "Not recorded"],
-    ["SpO₂", patient.spo2 ? `${patient.spo2}%` : "Not recorded"],
-    ["Temperature", patient.temp ? `${patient.temp}°C` : "Not recorded"],
-    ["Respiratory rate", patient.rr || "Not recorded"],
   ];
   const reviewAction = canWrite() && patient.status === "Pending review"
     ? '<button type="button" class="btn btn-primary" id="profileReviewButton">Record review</button>'
@@ -661,7 +656,8 @@ function openPatientProfile(patientId) {
     <div class="profile-hero">${patientAvatar(patient)}<div><h3>${escapeHTML(patient.name)}</h3><p>${escapeHTML(patient.id)} · Added ${escapeHTML(patient.wait)}</p><span class="priority ${escapeHTML(String(patient.priority || "P5").toLowerCase())}">${escapeHTML(patient.priority)} · ${escapeHTML(priorityLabel(patient.priority))}</span></div></div>
     <p class="modal-intro">${escapeHTML(patient.symptoms)}</p>
     <div class="profile-detail-grid">${details.map(([label, value]) => `<div class="detail-tile"><span>${escapeHTML(label)}</span><strong>${escapeHTML(value)}</strong></div>`).join("")}</div>
-    <div class="reason-box"><strong>AI explanation · illustrative only</strong><ul>${patient.reason.map((reason) => `<li>${escapeHTML(reason)}</li>`).join("")}</ul>${patient.missing.length ? `<p>Missing information: ${escapeHTML(patient.missing.join(", "))}. Missing values are not assumed normal.</p>` : ""}</div>
+    ${vitalConstellation(patient)}
+    ${explanationPanel(patient.reason, patient.missing)}
     ${patient.history ? `<div class="detail-tile"><span>History supplied</span><strong>${escapeHTML(patient.history)}</strong></div>` : ""}
     <div class="modal-actions">${reviewAction}<button type="button" class="btn btn-secondary" id="profileCloseButton">Close profile</button></div>
     <p class="modal-disclaimer">Synthetic-data prototype. This is not a diagnosis or clinical advice.</p>`;
@@ -670,6 +666,47 @@ function openPatientProfile(patientId) {
   if (canWrite() && patient.status === "Pending review") {
     $("profileReviewButton").addEventListener("click", () => openReview(patient.id));
   }
+}
+
+function vitalConstellation(patient) {
+  const metrics = [
+    { key: "bp", label: "Blood pressure", value: patient.bp },
+    { key: "hr", label: "Heart rate", value: patient.hr, unit: "BPM" },
+    { key: "spo2", label: "SpO₂", value: patient.spo2, unit: "%" },
+    { key: "temp", label: "Temperature", value: patient.temp, unit: "°C" },
+    { key: "rr", label: "Respiratory rate", value: patient.rr, unit: "breaths/min" },
+  ];
+  const recorded = metrics.filter(({ value }) => value !== null && value !== undefined && value !== "").length;
+  const nodes = metrics.map(({ key, label, value, unit }) => {
+    const hasValue = value !== null && value !== undefined && value !== "";
+    const displayValue = hasValue ? `${value}${unit ? ` ${unit}` : ""}` : "Not recorded";
+    return `<article class="vital-node${hasValue ? "" : " is-missing"}" role="listitem" tabindex="0" aria-label="${escapeHTML(label)}: ${escapeHTML(displayValue)}" data-vital="${key}">
+      <span class="vital-orbit" aria-hidden="true"><i></i></span>
+      <span class="vital-label">${escapeHTML(label)}</span>
+      <strong>${escapeHTML(displayValue)}</strong>
+    </article>`;
+  }).join("");
+  return `<section class="vital-chart" aria-labelledby="vitalChartTitle">
+    <div class="vital-chart-heading"><div><p class="panel-kicker">VITAL SIGNALS</p><h3 id="vitalChartTitle">Recorded observations</h3></div><span class="vital-count">${recorded}/5 recorded</span></div>
+    <div class="vital-constellation" role="list">${nodes}</div>
+    <p class="vital-chart-note">Recorded values only · no reference ranges or clinical interpretation.</p>
+  </section>`;
+}
+
+function explanationPanel(reasons, missing) {
+  const signals = reasons.map((reason, index) => `<li class="explanation-signal" tabindex="0">
+    <span class="signal-index" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span>
+    <span>${escapeHTML(reason)}</span>
+  </li>`).join("");
+  const missingNote = missing.length
+    ? `<p class="explanation-missing"><strong>Missing values</strong><span>${escapeHTML(missing.join(", "))}. Missing data is not assumed normal.</span></p>`
+    : '<p class="explanation-missing is-clear"><strong>Missing values</strong><span>No required vital values were reported missing.</span></p>';
+  return `<section class="reason-box explanation-panel">
+    <div class="explanation-heading"><span class="explanation-orbit" aria-hidden="true"><i></i></span><div><strong>AI explanation · illustrative only</strong><small>Rule signals from the saved case data</small></div></div>
+    <div class="explanation-flow"><span class="flow-label">CASE INPUT</span><span class="flow-connector" aria-hidden="true"></span><ol class="explanation-signals">${signals}</ol></div>
+    ${missingNote}
+    <p class="explanation-note">Illustrative rules only · no confidence score or clinical interpretation is shown.</p>
+  </section>`;
 }
 
 function showAssessment(patient) {
@@ -682,7 +719,8 @@ function showAssessment(patient) {
     <div class="profile-hero">${patientAvatar(patient)}<div><h3>${escapeHTML(patient.name)}</h3><p>${escapeHTML(patient.id)} · ${escapeHTML(patient.age)} years</p></div></div>
     <div class="result-priority" style="color:${priorityColor}">${escapeHTML(patient.priority)} · ${escapeHTML(priorityLabel(patient.priority))}</div>
     <p class="modal-intro">This is an illustrative decision-support suggestion. A qualified nurse must review the case and decide the next action.</p>
-    <div class="reason-box"><strong>Why this was flagged</strong><ul>${patient.reason.map((reason) => `<li>${escapeHTML(reason)}</li>`).join("")}</ul>${patient.missing.length ? `<p>Missing information: ${escapeHTML(patient.missing.join(", "))}. Missing values are not assumed normal.</p>` : ""}</div>
+    ${vitalConstellation(patient)}
+    ${explanationPanel(patient.reason, patient.missing)}
     <div class="modal-actions"><button type="button" class="btn btn-primary" id="modalReview">Review decision</button><button type="button" class="btn btn-secondary" id="modalClose2">Close</button></div>`;
   openModal();
   $("modalReview").addEventListener("click", () => openReview(patient.id));
@@ -698,7 +736,8 @@ function openReview(patientId) {
   $("assessmentContent").innerHTML = `
     <h2>Record review decision</h2>
     <p class="modal-intro">Suggested priority: <span class="priority ${escapeHTML(patient.priority.toLowerCase())}">${escapeHTML(patient.priority)} · ${escapeHTML(priorityLabel(patient.priority))}</span></p>
-    <div class="reason-box"><strong>AI explanation · illustrative only</strong><ul>${patient.reason.map((reason) => `<li>${escapeHTML(reason)}</li>`).join("")}</ul>${patient.missing.length ? `<p>Missing: ${escapeHTML(patient.missing.join(", "))}</p>` : ""}</div>
+    ${vitalConstellation(patient)}
+    ${explanationPanel(patient.reason, patient.missing)}
     <label class="review-note-label" for="nurseNote">Reviewer note (optional)<textarea id="nurseNote" rows="3" maxlength="2000" placeholder="Add a synthetic review note…"></textarea></label>
     <div class="modal-actions"><button type="button" class="btn btn-primary" id="confirmBtn">Confirm</button><button type="button" class="btn btn-secondary" id="overrideBtn">Override</button><button type="button" class="btn btn-secondary" id="abstainBtn">Abstain</button></div>
     <p class="modal-disclaimer">Authenticated demo action. This does not route or treat a real patient.</p>`;
