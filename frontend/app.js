@@ -18,6 +18,12 @@ const priorityLabels = {
   P4: "Less urgent",
   P5: "Routine",
 };
+const priorityGroups = [
+  { label: "Critical", levels: ["P1"], filter: "P1", tone: "critical" },
+  { label: "High", levels: ["P2"], filter: "P2", tone: "high" },
+  { label: "Medium", levels: ["P3"], filter: "P3", tone: "medium" },
+  { label: "Low", levels: ["P4", "P5"], filter: "P4,P5", tone: "low" },
+];
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -41,6 +47,13 @@ function initials(name) {
 
 function priorityLabel(priority) {
   return priorityLabels[priority] || "Unassigned";
+}
+
+function priorityBadge(priority) {
+  const knownPriority = Boolean(priorityLabels[priority]);
+  const label = knownPriority ? `${priority} · ${priorityLabel(priority)}` : "No saved suggestion";
+  const className = knownPriority ? String(priority).toLowerCase() : "unassigned";
+  return `<span class="priority ${className}">${escapeHTML(label)}</span>`;
 }
 
 function sortedPatients() {
@@ -113,26 +126,30 @@ function formatAuditTime(value) {
 
 function renderStats() {
   const pending = patients.filter((patient) => patient.status === "Pending review").length;
-  const immediate = patients.filter((patient) => patient.priority === "P1").length;
+  const critical = patients.filter((patient) => patient.priority === "P1").length;
+  const immediatePending = patients.filter((patient) => (
+    patient.priority === "P1" && patient.status === "Pending review"
+  )).length;
+  const suggestions = patients.filter((patient) => priorityLabels[patient.priority]).length;
   $("statQueue").textContent = String(patients.length);
-  $("statImmediate").textContent = String(immediate);
+  $("statImmediate").textContent = String(critical);
   $("statReview").textContent = String(pending);
   $("statAudit").textContent = String(audit.length);
-  $("criticalCount").textContent = String(immediate);
+  $("aiSavedSuggestions").textContent = String(suggestions);
+  $("criticalCount").textContent = String(immediatePending);
   $("navQueueCount").textContent = String(patients.length);
   $("queueTotal").textContent = String(patients.length);
 
   const banner = $("criticalBanner");
-  banner.classList.toggle("is-clear", immediate === 0);
-  const alertText = immediate === 0
-    ? "No cases need immediate review"
-    : `${immediate} ${immediate === 1 ? "case needs" : "cases need"} immediate review`;
+  banner.classList.toggle("is-clear", immediatePending === 0);
+  const alertText = immediatePending === 0
+    ? "No P1 suggestions are awaiting nurse review"
+    : `${immediatePending} P1 ${immediatePending === 1 ? "suggestion is" : "suggestions are"} awaiting nurse review`;
   banner.setAttribute("aria-label", alertText);
   banner.querySelector(".alert-copy strong").textContent = alertText;
-  banner.querySelector(".alert-copy span").textContent = immediate === 0
-    ? "The queue is based on current saved assessments."
-    : "Review current priority flags and confirm next steps.";
-  if (immediate === 1) banner.setAttribute("aria-label", "1 case needs immediate review");
+  banner.querySelector(".alert-copy span").textContent = immediatePending === 0
+    ? "This status reflects saved review decisions, not real-time clinical monitoring."
+    : "Review the saved illustrative priority flags and record a nurse decision.";
 }
 
 function renderOverview() {
@@ -141,7 +158,7 @@ function renderOverview() {
     .map((patient) => `<tr>
       <td data-label="Patient">${patientCell(patient)}</td>
       <td data-label="Symptoms">${escapeHTML(patient.symptoms)}</td>
-      <td data-label="AI suggestion"><span class="priority ${escapeHTML(String(patient.priority || "P5").toLowerCase())}">${escapeHTML(patient.priority)} · ${escapeHTML(priorityLabel(patient.priority))}</span></td>
+      <td data-label="AI suggestion">${priorityBadge(patient.priority)}</td>
       <td data-label="Status"><span class="status ${escapeHTML(statusClass(patient.status))}">${escapeHTML(patient.status)}</span></td>
     </tr>`)
     .join("");
@@ -152,8 +169,9 @@ function renderQueue() {
   const query = ($("queueSearch").value || "").trim().toLowerCase();
   const priority = $("priorityFilter").value;
   const status = $("statusFilter").value;
+  const selectedPriorities = priority.split(",");
   const matchingPatients = sortedPatients().filter((patient) => (
-    (priority === "all" || patient.priority === priority)
+    (priority === "all" || selectedPriorities.includes(patient.priority))
     && (status === "all" || patient.status === status)
     && [patient.id, patient.name, patient.symptoms].join(" ").toLowerCase().includes(query)
   ));
@@ -172,7 +190,7 @@ function renderQueue() {
       <td data-label="Patient">${patientCell(patient)}</td>
       <td data-label="Symptoms">${escapeHTML(patient.symptoms)}</td>
       <td data-label="Vitals">${escapeHTML(vitals)}${missing}</td>
-      <td data-label="AI suggestion"><span class="priority ${escapeHTML(String(patient.priority || "P5").toLowerCase())}">${escapeHTML(patient.priority)} · ${escapeHTML(priorityLabel(patient.priority))}</span></td>
+      <td data-label="AI suggestion">${priorityBadge(patient.priority)}</td>
       <td data-label="Review status"><span class="status ${escapeHTML(statusClass(patient.status))}">${escapeHTML(patient.status)}</span></td>
       <td data-label="Action">${action}</td>
     </tr>`;
@@ -212,8 +230,8 @@ function renderTrendChart() {
     return date;
   });
   const counts = new Map(dates.map((date) => [localDateKey(date), 0]));
-  patients.forEach((patient) => {
-    const assessedAt = new Date(patient.assessedAt || patient.createdAt || "");
+  patients.filter((patient) => priorityLabels[patient.priority]).forEach((patient) => {
+    const assessedAt = new Date(patient.assessedAt || "");
     if (Number.isNaN(assessedAt.getTime())) return;
     const key = localDateKey(assessedAt);
     if (counts.has(key)) counts.set(key, counts.get(key) + 1);
@@ -280,8 +298,26 @@ function renderPriorityChart() {
     priority,
     patients.filter((patient) => patient.priority === priority).length,
   ]));
-  const total = patients.length;
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   $("priorityTotal").textContent = String(total);
+  $("priorityGroups").innerHTML = total
+    ? priorityGroups.map((group) => {
+      const count = group.levels.reduce((sum, level) => sum + counts[level], 0);
+      const percentage = (count / total) * 100;
+      const levels = group.levels.join(", ");
+      return `<button class="priority-group priority-group-${group.tone}" type="button" data-priority-group="${group.filter}" aria-label="Filter queue to ${group.label} (${levels}): ${count} ${count === 1 ? "case" : "cases"}">
+        <span class="priority-group-heading"><strong>${group.label}</strong><span>${levels}</span><b>${count}</b></span>
+        <span class="priority-track" aria-hidden="true"><span style="width:${percentage.toFixed(1)}%"></span></span>
+      </button>`;
+    }).join("")
+    : '<p class="empty-note priority-empty">No saved patient suggestions yet. Priority levels will appear after an assessment.</p>';
+  $("priorityGroups").querySelectorAll("[data-priority-group]").forEach((button) => {
+    button.addEventListener("click", () => {
+      $("priorityFilter").value = button.dataset.priorityGroup;
+      renderQueue();
+      showView("queue");
+    });
+  });
   $("priorityStack").setAttribute(
     "aria-label",
     priorities.map((priority) => `${priority}: ${counts[priority]}`).join(", "),
@@ -301,6 +337,27 @@ function renderPriorityChart() {
       showView("queue");
     });
   });
+}
+
+function renderAIInsights() {
+  const assessedPatients = sortedPatients().filter((patient) => priorityLabels[patient.priority]);
+  const pending = patients.filter((patient) => patient.status === "Pending review").length;
+  $("aiAttention").textContent = pending
+    ? `${pending} saved ${pending === 1 ? "case needs" : "cases need"} nurse review`
+    : "No pending review decisions";
+  if (!assessedPatients.length) {
+    $("aiPrimaryInsight").innerHTML = '<p class="empty-note">No saved assessment signals yet. Insights will appear after a patient assessment.</p>';
+    return;
+  }
+
+  const patient = assessedPatients[0];
+  const signal = patient.reason[0] || "No rule signal was recorded for this saved case.";
+  const additionalSignals = patient.reason.length - 1;
+  $("aiPrimaryInsight").innerHTML = `
+    <div class="insight-feature-heading"><span>Highest saved suggestion</span><span class="priority ${escapeHTML(patient.priority.toLowerCase())}">${escapeHTML(patient.priority)} · ${escapeHTML(priorityLabel(patient.priority))}</span></div>
+    <strong class="insight-patient">${escapeHTML(patient.name)} <small>· ${escapeHTML(patient.id)}</small></strong>
+    <p class="insight-signal">${escapeHTML(signal)}</p>
+    <small class="insight-source">${additionalSignals > 0 ? `${additionalSignals} additional saved rule ${additionalSignals === 1 ? "signal" : "signals"}` : "Saved rule explanation"} · nurse review required</small>`;
 }
 
 function renderNotifications() {
@@ -325,6 +382,7 @@ function renderAll() {
   renderActivity();
   renderTrendChart();
   renderPriorityChart();
+  renderAIInsights();
   renderNotifications();
 }
 
@@ -408,6 +466,8 @@ function applyRolePermissions() {
   });
   $("profileName").textContent = currentUser.email;
   $("profileRole").textContent = `${currentUser.role} · signed in`;
+  $("topProfileName").textContent = currentUser.email;
+  $("topProfileRole").textContent = `${currentUser.role} · signed in`;
   const avatar = initials(currentUser.email);
   $("profileAvatar").textContent = avatar;
   $("topAvatar").textContent = avatar;
@@ -827,7 +887,17 @@ function parseJsonArray(value, fallback = []) {
   }
 }
 
-async function loadDatabaseData() {
+let dataRefreshTask = null;
+function loadDatabaseData({ silent = false } = {}) {
+  if (!dataRefreshTask) {
+    dataRefreshTask = refreshDatabaseData(silent).finally(() => {
+      dataRefreshTask = null;
+    });
+  }
+  return dataRefreshTask;
+}
+
+async function refreshDatabaseData(silent) {
   const mainContent = $("mainContent");
   mainContent.setAttribute("aria-busy", "true");
   try {
@@ -850,7 +920,6 @@ async function loadDatabaseData() {
         row.temp ? `Temp ${row.temp}°C` : "",
         row.rr ? `RR ${row.rr}` : "",
       ].filter(Boolean).join(" · ");
-      const assessedAt = row.assessed_at || row.created_at;
       return {
         id: row.id,
         name: row.name,
@@ -865,11 +934,11 @@ async function loadDatabaseData() {
         temp: row.temp,
         rr: row.rr,
         vitals: vitals || "Not recorded",
-        priority: row.priority || "P5",
+        priority: row.priority || "",
         reason: parseJsonArray(row.reasons_json, ["Assessment pending"]),
-        assessedAt,
+        assessedAt: row.assessed_at,
         createdAt: row.created_at,
-        wait: relativeTime(assessedAt),
+        wait: relativeTime(row.assessed_at || row.created_at),
         status: row.review_status || "Pending review",
         missing: parseJsonArray(row.missing_json),
         hasPhoto: Boolean(row.has_photo),
@@ -884,24 +953,47 @@ async function loadDatabaseData() {
       time: formatAuditTime(row.created_at),
     }));
     renderAll();
+    $("systemStatus").dataset.state = "online";
+    $("systemStatusLabel").textContent = "System Online";
+    $("activitySync").dataset.state = "online";
+    $("activitySync").textContent = `Synced ${nowTime()}`;
   } catch (error) {
     console.error("Database load failed:", error);
+    const alreadyOffline = $("systemStatus").dataset.state === "offline";
+    $("systemStatus").dataset.state = "offline";
+    $("systemStatusLabel").textContent = "Connection issue";
+    $("activitySync").dataset.state = "offline";
+    $("activitySync").textContent = "Refresh unavailable";
     $("overviewRows").innerHTML = '<tr><td class="empty-state" colspan="4">Could not load patient records. Refresh to try again.</td></tr>';
     $("queueRows").innerHTML = '<tr><td class="empty-state" colspan="6">Could not load patient records. Refresh to try again.</td></tr>';
     $("auditRows").innerHTML = '<tr><td class="empty-state" colspan="5">Could not load audit records. Refresh to try again.</td></tr>';
-    showToast(error.message || "Could not load saved records.");
+    $("priorityGroups").innerHTML = '<p class="empty-note priority-empty">Saved priorities are unavailable while the database connection is interrupted.</p>';
+    $("aiPrimaryInsight").innerHTML = '<p class="empty-note">Saved insights are unavailable while the database connection is interrupted.</p>';
+    if (!silent || !alreadyOffline) showToast(error.message || "Could not load saved records.");
   } finally {
     mainContent.setAttribute("aria-busy", "false");
   }
 }
 
-$("todayLabel").textContent = new Date().toLocaleDateString(undefined, {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
 $("currentYear").textContent = String(new Date().getFullYear());
+function updateCommandClock() {
+  const currentTime = new Date();
+  $("todayLabel").textContent = currentTime.toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const clock = $("commandClock");
+  clock.dateTime = currentTime.toISOString();
+  clock.textContent = currentTime.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+updateCommandClock();
+window.setInterval(updateCommandClock, 1000);
 
 async function initializeSession() {
   try {
@@ -916,6 +1008,12 @@ async function initializeSession() {
     csrfToken = (await csrfResponse.json()).csrf_token;
     applyRolePermissions();
     await loadDatabaseData();
+    window.setInterval(() => {
+      if (document.visibilityState === "visible") loadDatabaseData({ silent: true });
+    }, 30_000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") loadDatabaseData({ silent: true });
+    });
   } catch (error) {
     console.error("Session initialization failed:", error);
     showToast(error.message || "Could not initialize the secure session.");

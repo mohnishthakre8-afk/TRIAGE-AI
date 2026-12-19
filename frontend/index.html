@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#070c17" />
-  <meta name="description" content="TRIAGE AI synthetic-data triage operations dashboard." />
-  <title>TRIAGE AI | Care operations</title>
+  <meta name="theme-color" content="#091321" />
+  <meta name="description" content="TRIAGE AI synthetic-data emergency command centre." />
+  <title>TRIAGE AI | Command Centre</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="photo.css" />
 </head>
@@ -75,9 +75,13 @@
         <button class="mobile-menu" id="mobileMenu" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
+        <a class="topbar-brand" href="/" aria-label="TRIAGE AI command centre">
+          <span class="topbar-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6" /><path d="M20 5.5a4 4 0 0 0-5.7 0L12 7.8l-2.3-2.3a4 4 0 0 0-5.7 5.7L12 19l8-8a4 4 0 0 0 0-5.5Z" /></svg></span>
+          <span class="topbar-brand-copy"><strong>TRIAGE AI</strong><small>Emergency Intelligence</small></span>
+        </a>
         <div class="breadcrumb"><span>Workspace</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg><strong id="crumb">Overview</strong></div>
         <div class="top-actions">
-          <span class="system-status"><i aria-hidden="true"></i> Demo environment</span>
+          <span class="system-status" id="systemStatus" data-state="checking"><i aria-hidden="true"></i><span id="systemStatusLabel">Connecting</span></span>
           <div class="notification-wrap">
             <button class="icon-button" id="notificationButton" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notificationPanel">
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
@@ -89,19 +93,23 @@
               <button class="notification-footer" id="notificationAuditButton" type="button">Open audit trail <span aria-hidden="true">→</span></button>
             </section>
           </div>
-          <span class="top-avatar" id="topAvatar" aria-hidden="true">U</span>
+          <div class="top-profile" aria-label="Signed-in profile">
+            <span class="top-avatar" id="topAvatar" aria-hidden="true">U</span>
+            <span class="top-profile-copy"><strong id="topProfileName">Loading account</strong><small id="topProfileRole">Authenticated session</small></span>
+          </div>
           <button type="button" class="btn btn-ghost sign-out" id="logoutButton">Sign out</button>
         </div>
       </header>
 
       <main class="main-content">
         <section class="view active" id="view-overview" aria-labelledby="overviewTitle">
-          <div class="page-heading">
+          <div class="page-heading command-page-heading">
             <div>
-              <p class="eyebrow"><span class="eyebrow-mark"></span> CARE OPERATIONS <span class="eyebrow-divider">/</span> <span id="todayLabel"></span></p>
-              <h1 id="overviewTitle">Care overview</h1>
-              <p class="page-subtitle">A live view of patients, triage priorities, and review activity.</p>
+              <p class="eyebrow"><span class="eyebrow-mark"></span> EMERGENCY INTELLIGENCE <span class="eyebrow-divider">/</span> <span id="todayLabel"></span></p>
+              <h1 id="overviewTitle">Command Centre</h1>
+              <p class="page-subtitle">Emergency overview refreshed every 30 seconds from saved records.</p>
             </div>
+            <div class="command-time" aria-label="Current local date and time"><span>LOCAL TIME</span><time id="commandClock"></time></div>
             <button class="btn btn-primary" type="button" data-go="intake" data-write-role>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
               Register patient
@@ -116,26 +124,55 @@
             <button class="text-button" type="button" data-go="queue">Review queue <span aria-hidden="true">→</span></button>
           </section>
 
-          <section class="stat-grid" aria-label="Current patient statistics">
+          <section class="stat-grid" aria-label="Current emergency statistics">
             <article class="stat-card stat-card-primary">
-              <div class="stat-card-top"><span class="stat-icon teal-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" /></svg></span><span class="stat-label">Patients in queue</span><span class="stat-trend">LIVE</span></div>
-              <strong id="statQueue">—</strong><span class="stat-caption">Active patient records</span>
+              <div class="stat-card-top"><span class="stat-icon teal-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" /></svg></span><span class="stat-label">Total patients</span><span class="stat-trend">SAVED</span></div>
+              <strong id="statQueue">—</strong><span class="stat-caption">Patient records in this database</span>
             </article>
             <article class="stat-card">
-              <div class="stat-card-top"><span class="stat-icon coral-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13a2 2 0 0 0-3.4-.1Z" /></svg></span><span class="stat-label">Immediate review</span></div>
-              <strong id="statImmediate">—</strong><span class="stat-caption">Current P1 suggestions</span>
+              <div class="stat-card-top"><span class="stat-icon coral-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13a2 2 0 0 0-3.4-.1Z" /></svg></span><span class="stat-label">Critical cases</span></div>
+              <strong id="statImmediate">—</strong><span class="stat-caption">Saved P1 suggestions · review required</span>
             </article>
             <article class="stat-card">
-              <div class="stat-card-top"><span class="stat-icon amber-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span><span class="stat-label">Awaiting review</span></div>
-              <strong id="statReview">—</strong><span class="stat-caption">Needs a nurse decision</span>
+              <div class="stat-card-top"><span class="stat-icon amber-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h18M5 12V6h14v6M5 12v6h14v-6M8 6V4m8 2V4" /></svg></span><span class="stat-label">Under observation</span></div>
+              <strong class="stat-unavailable">—</strong><span class="stat-caption">Observation status not tracked</span>
             </article>
             <article class="stat-card">
-              <div class="stat-card-top"><span class="stat-icon blue-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" /></svg></span><span class="stat-label">Audit events</span></div>
-              <strong id="statAudit">—</strong><span class="stat-caption">Recent recorded actions</span>
+              <div class="stat-card-top"><span class="stat-icon blue-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20V8l9-5 9 5v12M7 20v-7h10v7M10 16h4M7 8h.01M12 8h.01M17 8h.01" /></svg></span><span class="stat-label">Available beds</span></div>
+              <strong class="stat-unavailable">—</strong><span class="stat-caption">Bed capacity not connected</span>
             </article>
           </section>
 
-          <section class="analytics-grid" aria-label="Triage analytics">
+          <section class="command-overview-grid" aria-label="Emergency intelligence overview">
+            <article class="panel priority-panel command-priority-panel">
+              <div class="panel-heading"><div><p class="panel-kicker">SAVED TRIAGE SUGGESTIONS</p><h2>Emergency priority overview</h2><p>Illustrative P1–P5 cases grouped by review level</p></div><span class="live-pill"><i></i> DATABASE</span></div>
+              <div class="priority-groups" id="priorityGroups"><p class="chart-loading">Loading saved priorities…</p></div>
+              <details class="priority-detail-disclosure">
+                <summary>View exact P1–P5 distribution and filters</summary>
+                <div class="priority-total"><strong id="priorityTotal">—</strong><span>saved cases</span></div>
+                <div class="priority-stack" id="priorityStack" role="img" aria-label="Priority distribution loading"></div>
+                <div class="priority-legend" id="priorityLegend"><p class="chart-loading">Loading priorities…</p></div>
+              </details>
+              <p class="chart-footnote">Bars reflect saved suggestions only; categories are not clinical determinations.</p>
+            </article>
+            <article class="panel ai-insights-panel">
+              <div class="panel-heading"><div><p class="panel-kicker">EXPLAINABLE RULE ENGINE</p><h2>AI Clinical Insights</h2><p>Signals and workflow status from saved records</p></div><span class="insight-chip">ILLUSTRATIVE</span></div>
+              <div class="insight-feature" id="aiPrimaryInsight" aria-live="polite"><p class="chart-loading">Loading saved case signals…</p></div>
+              <div class="ai-metrics">
+                <div class="ai-metric"><span>Saved suggestions</span><strong id="aiSavedSuggestions">—</strong></div>
+                <div class="ai-metric"><span>Awaiting nurse review</span><strong id="statReview">—</strong></div>
+                <div class="ai-metric"><span>Audit events</span><strong id="statAudit">—</strong></div>
+              </div>
+              <div class="confidence-card">
+                <span class="confidence-gauge" role="img" aria-label="Model confidence not provided"><strong>—</strong></span>
+                <span><strong>Model confidence</strong><small>Not provided by the illustrative rules engine</small></span>
+              </div>
+              <div class="attention-card"><div><span>Recommended attention</span><strong id="aiAttention">Clinician review required</strong></div><button class="text-button" type="button" data-go="queue">Open review queue <span aria-hidden="true">→</span></button></div>
+              <p class="chart-footnote">No confidence score or clinical recommendation is generated by this prototype.</p>
+            </article>
+          </section>
+
+          <section class="analytics-grid command-trend-grid" aria-label="Assessment activity analytics">
             <article class="panel analytics-panel">
               <div class="panel-heading analytics-heading">
                 <div><p class="panel-kicker">PATIENT FLOW</p><h2>Assessment activity</h2><p>Cases assessed in the selected period</p></div>
@@ -150,19 +187,12 @@
               </div>
               <p class="chart-footnote">Based on saved assessment timestamps. Empty dates represent no recorded cases.</p>
             </article>
-            <article class="panel priority-panel">
-              <div class="panel-heading"><div><p class="panel-kicker">CURRENT QUEUE</p><h2>Priority distribution</h2><p>Saved AI suggestions by priority</p></div></div>
-              <div class="priority-total"><strong id="priorityTotal">—</strong><span>active cases</span></div>
-              <div class="priority-stack" id="priorityStack" role="img" aria-label="Priority distribution loading"></div>
-              <div class="priority-legend" id="priorityLegend"><p class="chart-loading">Loading priorities…</p></div>
-              <p class="chart-footnote">Select a priority to filter the queue.</p>
-            </article>
           </section>
 
           <section class="content-grid">
             <article class="panel queue-panel">
               <div class="panel-heading">
-                <div><p class="panel-kicker">LIVE PATIENTS</p><h2>Priority queue</h2><p>Review suggested priorities and case status</p></div>
+                <div><p class="panel-kicker">SAVED PATIENTS</p><h2>Priority queue</h2><p>Review suggested priorities and case status</p></div>
                 <button class="text-button" type="button" data-go="queue">View all <span aria-hidden="true">→</span></button>
               </div>
               <div class="table-wrap">
@@ -174,8 +204,8 @@
             </article>
             <article class="panel activity-panel">
               <div class="panel-heading">
-                <div><p class="panel-kicker">AUDIT LOG</p><h2>Recent activity</h2><p>Latest saved system and review actions</p></div>
-                <span class="live-pill"><i></i> LIVE</span>
+                <div><p class="panel-kicker">SAVED AUDIT EVENTS</p><h2>Live emergency activity</h2><p>Recorded registrations, assessments, alerts, and reviews</p></div>
+                <span class="activity-sync" id="activitySync" data-state="checking">Connecting…</span>
               </div>
               <div class="activity-list" id="activityList"><p class="loading-row">Loading activity…</p></div>
             </article>
@@ -234,7 +264,7 @@
           </div>
           <div class="queue-toolbar">
             <label class="searchbox" for="queueSearch"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><input id="queueSearch" type="search" placeholder="Search patient, ID, or symptom" autocomplete="off" /></label>
-            <label class="filter-label" for="priorityFilter"><span>Priority</span><select id="priorityFilter"><option value="all">All priorities</option><option value="P1">P1 · Immediate</option><option value="P2">P2 · Very urgent</option><option value="P3">P3 · Urgent</option><option value="P4">P4 · Less urgent</option><option value="P5">P5 · Routine</option></select></label>
+            <label class="filter-label" for="priorityFilter"><span>Priority</span><select id="priorityFilter"><option value="all">All priorities</option><option value="P1">P1 · Immediate</option><option value="P2">P2 · Very urgent</option><option value="P3">P3 · Urgent</option><option value="P4">P4 · Less urgent</option><option value="P5">P5 · Routine</option><option value="P4,P5">P4–P5 · Low</option></select></label>
             <label class="filter-label" for="statusFilter"><span>Status</span><select id="statusFilter"><option value="all">All statuses</option><option value="Pending review">Pending review</option><option value="Confirmed">Confirmed</option><option value="Overridden">Overridden</option><option value="Abstained">Abstained</option></select></label>
           </div>
           <section class="panel queue-table-panel">
